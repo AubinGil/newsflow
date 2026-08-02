@@ -1,0 +1,137 @@
+{
+  "backend": "local",
+  "model": "urchade/gliner_multi-v2.1",
+  "device": "cuda",
+  "threshold": 0.3,
+  "labels": [
+    "person",
+    "organization",
+    "location",
+    "geopolitical entity",
+    "event",
+    "product",
+    "facility",
+    "work of art",
+    "law",
+    "disease",
+    "technology",
+    "sports team"
+  ],
+  "output": "data/processed/articles_ner_gliner_multi_1000.parquet",
+  "evaluation": {
+    "scope": "mention detection; labels and Wikidata IDs are not evaluated",
+    "predictions": "gliner",
+    "primary_metric": "recall; precision is bounded above by MIND's linker coverage",
+    "articles": 1000,
+    "fields": 2000,
+    "fields_with_reference_entities": 1495,
+    "full": {
+      "predicted": 7203,
+      "reference": 3488,
+      "exact_matches": 2662,
+      "overlap_matches": 3097,
+      "exact": {
+        "precision": 0.36956823545744827,
+        "recall": 0.7631880733944955,
+        "f1": 0.49798896267888876
+      },
+      "overlap": {
+        "precision": 0.4299597389976399,
+        "recall": 0.887901376146789,
+        "f1": 0.5793658217192031
+      }
+    },
+    "restricted": {
+      "predicted": 6214,
+      "reference": 3488,
+      "exact_matches": 2662,
+      "overlap_matches": 3097,
+      "exact": {
+        "precision": 0.4283875120695204,
+        "recall": 0.7631880733944955,
+        "f1": 0.5487528344671202
+      },
+      "overlap": {
+        "precision": 0.49839073060830386,
+        "recall": 0.887901376146789,
+        "f1": 0.6384250669964956
+      }
+    },
+    "by_cold_start": {
+      "train_catalog": {
+        "articles": 780,
+        "fields": 1560,
+        "fields_with_reference_entities": 1146,
+        "full": {
+          "predicted": 5541,
+          "reference": 2599,
+          "exact_matches": 1985,
+          "overlap_matches": 2318,
+          "exact": {
+            "precision": 0.3582385850929435,
+            "recall": 0.7637552904963447,
+            "f1": 0.4877149877149877
+          },
+          "overlap": {
+            "precision": 0.4183360404259159,
+            "recall": 0.8918814928818777,
+            "f1": 0.5695331695331695
+          }
+        },
+        "restricted": {
+          "predicted": 4717,
+          "reference": 2599,
+          "exact_matches": 1985,
+          "overlap_matches": 2318,
+          "exact": {
+            "precision": 0.4208183167267331,
+            "recall": 0.7637552904963447,
+            "f1": 0.5426462547840349
+          },
+          "overlap": {
+            "precision": 0.4914140343438626,
+            "recall": 0.8918814928818777,
+            "f1": 0.6336796063422635
+          }
+        }
+      },
+      "dev_only": {
+        "articles": 220,
+        "fields": 440,
+        "fields_with_reference_entities": 349,
+        "full": {
+          "predicted": 1662,
+          "reference": 889,
+          "exact_matches": 677,
+          "overlap_matches": 779,
+          "exact": {
+            "precision": 0.4073405535499398,
+            "recall": 0.7615298087739033,
+            "f1": 0.5307722461779695
+          },
+          "overlap": {
+            "precision": 0.4687123947051745,
+            "recall": 0.876265466816648,
+            "f1": 0.6107408859270874
+          }
+        },
+        "restricted": {
+          "predicted": 1497,
+          "reference": 889,
+          "exact_matches": 677,
+          "overlap_matches": 779,
+          "exact": {
+            "precision": 0.45223780895123583,
+            "recall": 0.7615298087739033,
+            "f1": 0.5674769488683991
+          },
+          "overlap": {
+            "precision": 0.520374081496326,
+            "recall": 0.876265466816648,
+            "f1": 0.6529756915339481
+          }
+        }
+      }
+    }
+  }
+}

@@ -16,14 +16,15 @@
     "technology",
     "sports team"
   ],
-  "output": "data\\processed\\articles_ner_1000.parquet",
+  "output": "data/processed/articles_ner_1000.parquet",
   "rescored_from_annotations": true,
   "evaluation": {
     "scope": "mention detection; labels and Wikidata IDs are not evaluated",
+    "predictions": "gliner",
+    "primary_metric": "recall; precision is bounded above by MIND's linker coverage",
     "articles": 1000,
     "fields": 2000,
     "fields_with_reference_entities": 1495,
-    "primary_metric": "recall; precision is bounded above by MIND's linker coverage",
     "full": {
       "predicted": 5107,
       "reference": 3488,
@@ -54,6 +55,82 @@
         "precision": 0.6382086918155747,
         "recall": 0.8294151376146789,
         "f1": 0.7213564393467149
+      }
+    },
+    "by_cold_start": {
+      "train_catalog": {
+        "articles": 780,
+        "fields": 1560,
+        "fields_with_reference_entities": 1146,
+        "full": {
+          "predicted": 3885,
+          "reference": 2599,
+          "exact_matches": 1886,
+          "overlap_matches": 2156,
+          "exact": {
+            "precision": 0.4854568854568855,
+            "recall": 0.7256637168141593,
+            "f1": 0.581739666872301
+          },
+          "overlap": {
+            "precision": 0.554954954954955,
+            "recall": 0.8295498268564833,
+            "f1": 0.6650215916101172
+          }
+        },
+        "restricted": {
+          "predicted": 3405,
+          "reference": 2599,
+          "exact_matches": 1886,
+          "overlap_matches": 2156,
+          "exact": {
+            "precision": 0.5538913362701909,
+            "recall": 0.7256637168141593,
+            "f1": 0.6282478347768156
+          },
+          "overlap": {
+            "precision": 0.6331864904552129,
+            "recall": 0.8295498268564833,
+            "f1": 0.7181878747501667
+          }
+        }
+      },
+      "dev_only": {
+        "articles": 220,
+        "fields": 440,
+        "fields_with_reference_entities": 349,
+        "full": {
+          "predicted": 1222,
+          "reference": 889,
+          "exact_matches": 654,
+          "overlap_matches": 737,
+          "exact": {
+            "precision": 0.5351882160392799,
+            "recall": 0.735658042744657,
+            "f1": 0.6196115585030791
+          },
+          "overlap": {
+            "precision": 0.6031096563011457,
+            "recall": 0.829021372328459,
+            "f1": 0.6982472761724302
+          }
+        },
+        "restricted": {
+          "predicted": 1128,
+          "reference": 889,
+          "exact_matches": 654,
+          "overlap_matches": 737,
+          "exact": {
+            "precision": 0.5797872340425532,
+            "recall": 0.735658042744657,
+            "f1": 0.6484878532473972
+          },
+          "overlap": {
+            "precision": 0.6533687943262412,
+            "recall": 0.829021372328459,
+            "f1": 0.7307882994546355
+          }
+        }
       }
     }
   },

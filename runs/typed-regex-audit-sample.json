@@ -1,0 +1,912 @@
+[
+  {
+    "news_id": "N10019",
+    "field": "title",
+    "start": 0,
+    "end": 9,
+    "text": "Microsoft",
+    "type": "company_ticker",
+    "ticker": "MSFT",
+    "context": "Microsoft, Tesla, Ford, Amazon and Intel - 5 Thin"
+  },
+  {
+    "news_id": "N10190",
+    "field": "title",
+    "start": 0,
+    "end": 9,
+    "text": "Starbucks",
+    "type": "company_ticker",
+    "ticker": "SBUX",
+    "context": "Starbucks brings back their holiday drinks and cu"
+  },
+  {
+    "news_id": "N10333",
+    "field": "title",
+    "start": 0,
+    "end": 8,
+    "text": "Facebook",
+    "type": "company_ticker",
+    "ticker": "FB",
+    "context": "Facebook bug shows camera activated in backgroun"
+  },
+  {
+    "news_id": "N10366",
+    "field": "abstract",
+    "start": 226,
+    "end": 234,
+    "text": "Facebook",
+    "type": "company_ticker",
+    "ticker": "FB",
+    "context": "een memorabilia, she previously ran the Facebook Page Hill House where people could find"
+  },
+  {
+    "news_id": "N10494",
+    "field": "abstract",
+    "start": 0,
+    "end": 5,
+    "text": "Apple",
+    "type": "company_ticker",
+    "ticker": "AAPL",
+    "context": "Apple's devoted fan base came to expect desig"
+  },
+  {
+    "news_id": "N10602",
+    "field": "abstract",
+    "start": 176,
+    "end": 182,
+    "text": "Amazon",
+    "type": "company_ticker",
+    "ticker": "AMZN",
+    "context": "by increase use of ecommerce sites like Amazon, which empower customers to receive and"
+  },
+  {
+    "news_id": "N10607",
+    "field": "abstract",
+    "start": 310,
+    "end": 314,
+    "text": "Uber",
+    "type": "company_ticker",
+    "ticker": "UBER",
+    "context": "isturbance call about 3:30 a.m. from an Uber driver who stated his passengers were a"
+  },
+  {
+    "news_id": "N10789",
+    "field": "title",
+    "start": 0,
+    "end": 6,
+    "text": "Costco",
+    "type": "company_ticker",
+    "ticker": "COST",
+    "context": "Costco warns customers about scam coupon on so"
+  },
+  {
+    "news_id": "N10826",
+    "field": "title",
+    "start": 20,
+    "end": 26,
+    "text": "Costco",
+    "type": "company_ticker",
+    "ticker": "COST",
+    "context": "Consumer Alert: $75 Costco Coupon Being Shared On Facebook Is A Sc"
+  },
+  {
+    "news_id": "N10848",
+    "field": "title",
+    "start": 0,
+    "end": 5,
+    "text": "Apple",
+    "type": "company_ticker",
+    "ticker": "AAPL",
+    "context": "Apple warns iPhone 5 users to update iOS or r"
+  },
+  {
+    "news_id": "N10002",
+    "field": "abstract",
+    "start": 143,
+    "end": 153,
+    "text": "October 27",
+    "type": "date",
+    "context": " and other structures in Healdsburg, on October 27. Governor of California Gavin Newsom de"
+  },
+  {
+    "news_id": "N10010",
+    "field": "abstract",
+    "start": 94,
+    "end": 100,
+    "text": "Sunday",
+    "type": "date",
+    "context": "n the St. Louis region for Saturday and Sunday, November 16-17, 2019."
+  },
+  {
+    "news_id": "N10021",
+    "field": "abstract",
+    "start": 37,
+    "end": 43,
+    "text": "Sunday",
+    "type": "date",
+    "context": "A bicyclist who was hit by a vehicle Sunday in Brookline has died as a result of hi"
+  },
+  {
+    "news_id": "N1005",
+    "field": "abstract",
+    "start": 123,
+    "end": 132,
+    "text": "Wednesday",
+    "type": "date",
+    "context": "r Report's Jonathan Wasserman predicted Wednesday in his NBA mock draft the Celtics will "
+  },
+  {
+    "news_id": "N1006",
+    "field": "abstract",
+    "start": 370,
+    "end": 378,
+    "text": "Sept. 19",
+    "type": "date",
+    "context": " that Coach Doug Marrone has used since Sept. 19 against ..."
+  },
+  {
+    "news_id": "N10064",
+    "field": "abstract",
+    "start": 128,
+    "end": 136,
+    "text": "Saturday",
+    "type": "date",
+    "context": "s as Chelsea beat Crystal Palace 2-0 on Saturday."
+  },
+  {
+    "news_id": "N10079",
+    "field": "abstract",
+    "start": 142,
+    "end": 150,
+    "text": "Thursday",
+    "type": "date",
+    "context": " on the street. The drugs were found on Thursday when the Michigan State Police Metro Na"
+  },
+  {
+    "news_id": "N10083",
+    "field": "title",
+    "start": 38,
+    "end": 51,
+    "text": "Nov. 15, 2019",
+    "type": "date",
+    "context": "Debunking the week's tabloid stories: Nov. 15, 2019"
+  },
+  {
+    "news_id": "N10086",
+    "field": "abstract",
+    "start": 316,
+    "end": 325,
+    "text": "Wednesday",
+    "type": "date",
+    "context": " died last week at age 68, got his wish Wednesday, lying in repose at Morgan State Univer"
+  },
+  {
+    "news_id": "N1009",
+    "field": "abstract",
+    "start": 16,
+    "end": 23,
+    "text": "Tuesday",
+    "type": "date",
+    "context": "Trae Young left Tuesday night's Atlanta Hawks game at the Miami"
+  },
+  {
+    "news_id": "N10092",
+    "field": "title",
+    "start": 13,
+    "end": 19,
+    "text": "Friday",
+    "type": "date",
+    "context": "Rams-Bengals Friday injury report"
+  },
+  {
+    "news_id": "N10093",
+    "field": "abstract",
+    "start": 100,
+    "end": 108,
+    "text": "Thursday",
+    "type": "date",
+    "context": " the Philadelphia suburbs, announced on Thursday that they will be merging in early 2020"
+  },
+  {
+    "news_id": "N10112",
+    "field": "abstract",
+    "start": 107,
+    "end": 115,
+    "text": "Saturday",
+    "type": "date",
+    "context": " Fight Night 164 main card matches this Saturday (Nov. 16, 2019) from inside Ginásio do "
+  },
+  {
+    "news_id": "N10133",
+    "field": "title",
+    "start": 43,
+    "end": 49,
+    "text": "Friday",
+    "type": "date",
+    "context": "ther Trader Joe's is opening in N.J. on Friday"
+  },
+  {
+    "news_id": "N10148",
+    "field": "abstract",
+    "start": 90,
+    "end": 99,
+    "text": "Wednesday",
+    "type": "date",
+    "context": "ot another clip added to his collection Wednesday night when he got open for a dunk via a"
+  },
+  {
+    "news_id": "N10155",
+    "field": "abstract",
+    "start": 45,
+    "end": 54,
+    "text": "Wednesday",
+    "type": "date",
+    "context": " Boy of a bygone era eased into Houston Wednesday, giving train fans a chance, albeit bri"
+  },
+  {
+    "news_id": "N10156",
+    "field": "abstract",
+    "start": 235,
+    "end": 241,
+    "text": "Monday",
+    "type": "date",
+    "context": "duled to meet President Donald Trump on Monday. The first time the Washington National"
+  },
+  {
+    "news_id": "N10164",
+    "field": "abstract",
+    "start": 129,
+    "end": 135,
+    "text": "Friday",
+    "type": "date",
+    "context": " Award, Major League Baseball announced Friday. .@Cookie_Carrasco is an inspiration an"
+  },
+  {
+    "news_id": "N10200",
+    "field": "abstract",
+    "start": 146,
+    "end": 152,
+    "text": "Friday",
+    "type": "date",
+    "context": "eabed to the water's surface, they said Friday."
+  },
+  {
+    "news_id": "N10206",
+    "field": "abstract",
+    "start": 268,
+    "end": 276,
+    "text": "Saturday",
+    "type": "date",
+    "context": "own lead into a 35-31 loss to Oregon on Saturday. \"Just coming off a loss is pretty hard"
+  },
+  {
+    "news_id": "N10210",
+    "field": "abstract",
+    "start": 31,
+    "end": 39,
+    "text": "Saturday",
+    "type": "date",
+    "context": "President Donald Trump said on Saturday that he'll release an account of anothe"
+  },
+  {
+    "news_id": "N10210",
+    "field": "abstract",
+    "start": 136,
+    "end": 142,
+    "text": "Nov. 9",
+    "type": "date",
+    "context": " Ukraine's leader Volodymyr Zelenskiy. (Nov. 9)"
+  },
+  {
+    "news_id": "N10213",
+    "field": "abstract",
+    "start": 181,
+    "end": 187,
+    "text": "Monday",
+    "type": "date",
+    "context": "ront swooping in from the Gulf Coast on Monday is expected to bring showers and isolat"
+  },
+  {
+    "news_id": "N10219",
+    "field": "abstract",
+    "start": 47,
+    "end": 56,
+    "text": "Wednesday",
+    "type": "date",
+    "context": "TON   The hottest spot in Washington on Wednesday was a nondescript congressional office "
+  },
+  {
+    "news_id": "N10251",
+    "field": "abstract",
+    "start": 384,
+    "end": 392,
+    "text": "Saturday",
+    "type": "date",
+    "context": "be suspended for the first half of this Saturday's game against Iowa State. \"First and f"
+  },
+  {
+    "news_id": "N10254",
+    "field": "abstract",
+    "start": 122,
+    "end": 130,
+    "text": "Saturday",
+    "type": "date",
+    "context": "e than 40,000 singing and swaying along Saturday night at Globe Life Park. Joel and his "
+  },
+  {
+    "news_id": "N10256",
+    "field": "abstract",
+    "start": 232,
+    "end": 239,
+    "text": "Tuesday",
+    "type": "date",
+    "context": "d the winds are forecast to die down on Tuesday. (Oct. 27)"
+  },
+  {
+    "news_id": "N10261",
+    "field": "abstract",
+    "start": 322,
+    "end": 330,
+    "text": "Saturday",
+    "type": "date",
+    "context": "tead use the return visit by Germany on Saturday to bask in the advances in women's socc"
+  },
+  {
+    "news_id": "N10278",
+    "field": "title",
+    "start": 38,
+    "end": 44,
+    "text": "Sunday",
+    "type": "date",
+    "context": "Eagles-Patriots: Beat writers predict Sunday's outcome"
+  },
+  {
+    "news_id": "N10281",
+    "field": "abstract",
+    "start": 135,
+    "end": 143,
+    "text": "Thursday",
+    "type": "date",
+    "context": "he U.S. government's Drought Monitor on Thursday classified more than 80% of California "
+  },
+  {
+    "news_id": "N1034",
+    "field": "abstract",
+    "start": 159,
+    "end": 167,
+    "text": "Saturday",
+    "type": "date",
+    "context": "earance during President Donald Trump's Saturday trip to Alabama, organizers said."
+  },
+  {
+    "news_id": "N10348",
+    "field": "abstract",
+    "start": 174,
+    "end": 180,
+    "text": "Friday",
+    "type": "date",
+    "context": " the doors of its 157 stories on \"Black Friday,\" the busiest shopping day of the year,"
+  },
+  {
+    "news_id": "N1035",
+    "field": "abstract",
+    "start": 270,
+    "end": 279,
+    "text": "Wednesday",
+    "type": "date",
+    "context": " the Nation's 2019 Report Card released Wednesday shows no other statistical gains compar"
+  },
+  {
+    "news_id": "N10353",
+    "field": "abstract",
+    "start": 133,
+    "end": 141,
+    "text": "Saturday",
+    "type": "date",
+    "context": "t it's No. 1 player (per NFL scouts) on Saturday, a self-inflicted wound to college foot"
+  },
+  {
+    "news_id": "N1036",
+    "field": "abstract",
+    "start": 51,
+    "end": 59,
+    "text": "Thursday",
+    "type": "date",
+    "context": "people camped out, most showed up early Thursday morning to make sure they could get a g"
+  },
+  {
+    "news_id": "N10380",
+    "field": "title",
+    "start": 50,
+    "end": 57,
+    "text": "Tuesday",
+    "type": "date",
+    "context": " Closings: Will The Kids Get A Snow Day Tuesday?"
+  },
+  {
+    "news_id": "N10383",
+    "field": "title",
+    "start": 0,
+    "end": 6,
+    "text": "Monday",
+    "type": "date",
+    "context": "Monday Links: Not So Top Gun"
+  },
+  {
+    "news_id": "N10444",
+    "field": "abstract",
+    "start": 79,
+    "end": 89,
+    "text": "October 16",
+    "type": "date",
+    "context": " world. To celebrate World Bread Day on October 16, take a tasty trip from injera in Ethio"
+  },
+  {
+    "news_id": "N10450",
+    "field": "abstract",
+    "start": 35,
+    "end": 41,
+    "text": "Monday",
+    "type": "date",
+    "context": "Gloucester County honored veterans Monday at Rowan College of South Jersey with a"
+  },
+  {
+    "news_id": "N10485",
+    "field": "abstract",
+    "start": 86,
+    "end": 93,
+    "text": "Tuesday",
+    "type": "date",
+    "context": "ent towns on the Marin County ballot in Tuesday's election."
+  },
+  {
+    "news_id": "N10506",
+    "field": "abstract",
+    "start": 54,
+    "end": 63,
+    "text": "Wednesday",
+    "type": "date",
+    "context": "justices heard a major racial bias case Wednesday and struggled over whether to make it h"
+  },
+  {
+    "news_id": "N10568",
+    "field": "abstract",
+    "start": 128,
+    "end": 135,
+    "text": "Oct. 28",
+    "type": "date",
+    "context": "a new memoir and album called \"Blood.\" (Oct. 28)"
+  },
+  {
+    "news_id": "N10601",
+    "field": "abstract",
+    "start": 82,
+    "end": 88,
+    "text": "Friday",
+    "type": "date",
+    "context": "wer for No. 5 Puyallup's ground game in Friday night's Week 10 playoff game at Sparks "
+  },
+  {
+    "news_id": "N1064",
+    "field": "abstract",
+    "start": 19,
+    "end": 28,
+    "text": "Wednesday",
+    "type": "date",
+    "context": "House Democrats on Wednesday declared they are confident that they w"
+  },
+  {
+    "news_id": "N10666",
+    "field": "abstract",
+    "start": 239,
+    "end": 246,
+    "text": "Oct. 18",
+    "type": "date",
+    "context": "e midst of a traffic stop at 12:10 a.m. Oct. 18 and was standing to the left of his veh"
+  },
+  {
+    "news_id": "N10667",
+    "field": "abstract",
+    "start": 211,
+    "end": 218,
+    "text": "Oct. 30",
+    "type": "date",
+    "context": "o New York. Parze was last seen late on Oct. 30 at the home of her late grandmother's h"
+  },
+  {
+    "news_id": "N10676",
+    "field": "abstract",
+    "start": 58,
+    "end": 64,
+    "text": "Friday",
+    "type": "date",
+    "context": "e on the scene of a multi-vehicle crash Friday morning in northwest Oklahoma City. Fou"
+  },
+  {
+    "news_id": "N10703",
+    "field": "abstract",
+    "start": 259,
+    "end": 265,
+    "text": "Friday",
+    "type": "date",
+    "context": " his family by the downtown landmark on Friday. \"How can it be a torch if there is no "
+  },
+  {
+    "news_id": "N10708",
+    "field": "title",
+    "start": 53,
+    "end": 59,
+    "text": "Sunday",
+    "type": "date",
+    "context": "ty officials investigating bodies found Sunday morning"
+  },
+  {
+    "news_id": "N10709",
+    "field": "abstract",
+    "start": 383,
+    "end": 400,
+    "text": "November 12, 2019",
+    "type": "date",
+    "context": "1   FOX Sports Carolinas (@CanesOnFSCR) November 12, 2019 This is so fake. I mean, it happened. A"
+  },
+  {
+    "news_id": "N10713",
+    "field": "abstract",
+    "start": 198,
+    "end": 204,
+    "text": "Monday",
+    "type": "date",
+    "context": "ems affecting our inland waters, 7 p.m. Monday, The BookMark, 220 First St., Neptune B"
+  },
+  {
+    "news_id": "N10728",
+    "field": "abstract",
+    "start": 159,
+    "end": 165,
+    "text": "Monday",
+    "type": "date",
+    "context": "r personal reasons. The announcement on Monday of Divinity's departure comes just six "
+  },
+  {
+    "news_id": "N10729",
+    "field": "abstract",
+    "start": 57,
+    "end": 66,
+    "text": "Wednesday",
+    "type": "date",
+    "context": "uck and killed by a Chevrolet Silverado Wednesday night, San Antonio Police said. The inc"
+  },
+  {
+    "news_id": "N10750",
+    "field": "abstract",
+    "start": 129,
+    "end": 138,
+    "text": "Wednesday",
+    "type": "date",
+    "context": "off for Mike Martin and his Brown Bears Wednesday night at the Pizzitola Sports Center. I"
+  },
+  {
+    "news_id": "N10769",
+    "field": "abstract",
+    "start": 71,
+    "end": 77,
+    "text": "Friday",
+    "type": "date",
+    "context": "Wellington \"Killer Clown\" faced a judge Friday morning. Sheila Keen Warren's status he"
+  },
+  {
+    "news_id": "N10801",
+    "field": "abstract",
+    "start": 187,
+    "end": 194,
+    "text": "Tuesday",
+    "type": "date",
+    "context": " his word, as the nominations announced Tuesday do include his favorite, Depeche Mode, "
+  },
+  {
+    "news_id": "N10802",
+    "field": "abstract",
+    "start": 106,
+    "end": 114,
+    "text": "Thursday",
+    "type": "date",
+    "context": "ers formed a road block and locked arms Thursday during civil disobedience training."
+  },
+  {
+    "news_id": "N10806",
+    "field": "abstract",
+    "start": 277,
+    "end": 283,
+    "text": "Friday",
+    "type": "date",
+    "context": "'s football season by making the team's Friday win forfeit. Landry-Walker had original"
+  },
+  {
+    "news_id": "N10808",
+    "field": "abstract",
+    "start": 34,
+    "end": 40,
+    "text": "Sunday",
+    "type": "date",
+    "context": "Evening news briefing from CNN on Sunday, November 10."
+  },
+  {
+    "news_id": "N10837",
+    "field": "abstract",
+    "start": 202,
+    "end": 208,
+    "text": "Monday",
+    "type": "date",
+    "context": "BFD, the fire happened around 2:30 a.m. Monday morning. There are limited details at t"
+  },
+  {
+    "news_id": "N10855",
+    "field": "abstract",
+    "start": 87,
+    "end": 93,
+    "text": "Sunday",
+    "type": "date",
+    "context": "Dulce Maria Alavez has been planned for Sunday."
+  },
+  {
+    "news_id": "N10857",
+    "field": "abstract",
+    "start": 727,
+    "end": 738,
+    "text": "November 13",
+    "type": "date",
+    "context": " South Wales shortly before midnight on November 13, police said, bringing the national dea"
+  },
+  {
+    "news_id": "N10857",
+    "field": "abstract",
+    "start": 238,
+    "end": 246,
+    "text": "Thursday",
+    "type": "date",
+    "context": "cross New South Wales and Queensland on Thursday as dry conditions and strong winds fann"
+  },
+  {
+    "news_id": "N10857",
+    "field": "abstract",
+    "start": 138,
+    "end": 145,
+    "text": "Tuesday",
+    "type": "date",
+    "context": "battling a blaze in the city's north on Tuesday, November 12. More than 100 bushfires w"
+  },
+  {
+    "news_id": "N10863",
+    "field": "abstract",
+    "start": 263,
+    "end": 275,
+    "text": "Dec. 1, 1992",
+    "type": "date",
+    "context": "ng the most since 121 against Drexel on Dec. 1, 1992. Kaila Charles, Shakira Austin and Ashl"
+  },
+  {
+    "news_id": "N10870",
+    "field": "abstract",
+    "start": 55,
+    "end": 63,
+    "text": "Thursday",
+    "type": "date",
+    "context": "ds of customers are without electricity Thursday as Southern California Edison cut servi"
+  },
+  {
+    "news_id": "N10880",
+    "field": "abstract",
+    "start": 6,
+    "end": 12,
+    "text": "Monday",
+    "type": "date",
+    "context": "Since Monday, up to 40 states from New Mexico to Mai"
+  },
+  {
+    "news_id": "N10884",
+    "field": "abstract",
+    "start": 10,
+    "end": 16,
+    "text": "Friday",
+    "type": "date",
+    "context": "Indulgent Friday nights and midnight munchie runs are in"
+  },
+  {
+    "news_id": "N10065",
+    "field": "title",
+    "start": 32,
+    "end": 44,
+    "text": "$3.6 Billion",
+    "type": "money",
+    "context": "China Wins WTO Case to Sanction $3.6 Billion in U.S. Trade"
+  },
+  {
+    "news_id": "N10192",
+    "field": "abstract",
+    "start": 171,
+    "end": 178,
+    "text": "$145.67",
+    "type": "money",
+    "context": "th. The stock hit a new 52-week high of $145.67 in the previous session. Microsoft has "
+  },
+  {
+    "news_id": "N10215",
+    "field": "title",
+    "start": 46,
+    "end": 50,
+    "text": "$800",
+    "type": "money",
+    "context": "ents for rent in San Antonio: What will $800 get you?"
+  },
+  {
+    "news_id": "N10234",
+    "field": "abstract",
+    "start": 264,
+    "end": 270,
+    "text": "$4,000",
+    "type": "money",
+    "context": "en he dropped an envelope that had over $4,000 in cash. On Wednesday morning Donovan p"
+  },
+  {
+    "news_id": "N10488",
+    "field": "abstract",
+    "start": 21,
+    "end": 27,
+    "text": "$17.8M",
+    "type": "money",
+    "context": "Ten players received $17.8M qualifying offers this winter. The cloc"
+  },
+  {
+    "news_id": "N1012",
+    "field": "abstract",
+    "start": 43,
+    "end": 46,
+    "text": "61%",
+    "type": "percent",
+    "context": "ew study found that 98% of toddlers and 61% of infants 6 to 11 months old have too "
+  },
+  {
+    "news_id": "N10334",
+    "field": "abstract",
+    "start": 149,
+    "end": 152,
+    "text": "70%",
+    "type": "percent",
+    "context": " you reaching for a scarf and jacket. A 70% chance of rain will exist mostly before"
+  },
+  {
+    "news_id": "N10779",
+    "field": "abstract",
+    "start": 252,
+    "end": 262,
+    "text": "98 percent",
+    "type": "percent",
+    "context": "ght, PG&E said it had restored power to 98 percent of the 738,000 customer accounts in Cen"
+  },
+  {
+    "news_id": "N10011",
+    "field": "abstract",
+    "start": 96,
+    "end": 101,
+    "text": "37-20",
+    "type": "score",
+    "context": "e the bye week, following to the Ravens 37-20. Despite the loss, the Patriots still h"
+  },
+  {
+    "news_id": "N10016",
+    "field": "abstract",
+    "start": 34,
+    "end": 38,
+    "text": "19-9",
+    "type": "score",
+    "context": "The Minnesota Vikings rolled to a 19-9 victory over the Washington Redskins on"
+  },
+  {
+    "news_id": "N10155",
+    "field": "abstract",
+    "start": 421,
+    "end": 424,
+    "text": "8-4",
+    "type": "score",
+    "context": "c locomotive 4014, the only working 4-8-8-4 \"Big Boy\" in operation...."
+  },
+  {
+    "news_id": "N10222",
+    "field": "abstract",
+    "start": 288,
+    "end": 291,
+    "text": "3-0",
+    "type": "score",
+    "context": " spring, Gilder transferred to Gonzaga (3-0) and will play against the Aggies (2-0)"
+  },
+  {
+    "news_id": "N10587",
+    "field": "abstract",
+    "start": 267,
+    "end": 272,
+    "text": "11-11",
+    "type": "score",
+    "context": "And 11 seconds. So it'll be 11:11.11 on 11-11. A lot of people make a wish when the c"
+  },
+  {
+    "news_id": "N10595",
+    "field": "abstract",
+    "start": 38,
+    "end": 41,
+    "text": "6-3",
+    "type": "score",
+    "context": "Roger Federer crushed Radu Albot 6-0, 6-3 on Wednesday to win his 22nd match in a"
+  },
+  {
+    "news_id": "N10630",
+    "field": "abstract",
+    "start": 85,
+    "end": 92,
+    "text": "117-111",
+    "type": "score",
+    "context": " and worst performances from the 76ers' 117-111 victory over Detroit Pistons Saturday n"
+  },
+  {
+    "news_id": "N10883",
+    "field": "abstract",
+    "start": 111,
+    "end": 118,
+    "text": "122-108",
+    "type": "score",
+    "context": "tah Jazz beat the Golden State Warriors 122-108 on Monday night. Donovan Mitchell added"
+  },
+  {
+    "news_id": "N10021",
+    "field": "abstract",
+    "start": 157,
+    "end": 165,
+    "text": "9:15 p.m",
+    "type": "time",
+    "context": "bicyclist was struck by a vehicle after 9:15 p.m. at Brookline Boulevard and Pioneer Ave"
+  },
+  {
+    "news_id": "N10264",
+    "field": "abstract",
+    "start": 196,
+    "end": 200,
+    "text": "9 pm",
+    "type": "time",
+    "context": "ty said the fireball was seen at around 9 pm, and was traveling east to west in the "
+  },
+  {
+    "news_id": "N10587",
+    "field": "abstract",
+    "start": 201,
+    "end": 210,
+    "text": "11:11 a.m",
+    "type": "time",
+    "context": "ebrate extra hard today specifically at 11:11 a.m. and 11:11 p.m. And 11 seconds. So it'l"
+  },
+  {
+    "news_id": "N10640",
+    "field": "abstract",
+    "start": 211,
+    "end": 219,
+    "text": "4:44 p.m",
+    "type": "time",
+    "context": "d on northbound Interstate 275 at about 4:44 p.m., according to a release from the Flori"
+  },
+  {
+    "news_id": "N10690",
+    "field": "abstract",
+    "start": 195,
+    "end": 204,
+    "text": "11:00 p.m",
+    "type": "time",
+    "context": "ckly. Most watches weree in place until 11:00 p.m, but have since expired. Sign up for ou"
+  },
+  {
+    "news_id": "N10382",
+    "field": "abstract",
+    "start": 0,
+    "end": 41,
+    "text": "https://www.dailymotion.com/embed/video/x",
+    "type": "url",
+    "context": "https://www.dailymotion.com/embed/video/x ny Things are messy between Ilya Kovalc"
+  }
+]

@@ -1,0 +1,128 @@
+{
+  "backend": "spacy",
+  "model": "en_core_web_trf",
+  "pipeline_excluded": [
+    "parser",
+    "lemmatizer",
+    "tagger",
+    "attribute_ruler"
+  ],
+  "label_mapping": "none; every emitted span is scored",
+  "output": "data/processed/articles_ner_spacy_1000.parquet",
+  "evaluation": {
+    "scope": "mention detection; labels and Wikidata IDs are not evaluated",
+    "predictions": "spacy",
+    "primary_metric": "recall; precision is bounded above by MIND's linker coverage",
+    "articles": 1000,
+    "fields": 2000,
+    "fields_with_reference_entities": 1495,
+    "full": {
+      "predicted": 7159,
+      "reference": 3488,
+      "exact_matches": 2594,
+      "overlap_matches": 3189,
+      "exact": {
+        "precision": 0.3623411090934488,
+        "recall": 0.7436926605504587,
+        "f1": 0.48727341035033334
+      },
+      "overlap": {
+        "precision": 0.4454532755971504,
+        "recall": 0.9142775229357798,
+        "f1": 0.5990419836573683
+      }
+    },
+    "restricted": {
+      "predicted": 6482,
+      "reference": 3488,
+      "exact_matches": 2594,
+      "overlap_matches": 3189,
+      "exact": {
+        "precision": 0.4001851280468991,
+        "recall": 0.7436926605504587,
+        "f1": 0.5203610832497492
+      },
+      "overlap": {
+        "precision": 0.4919777846343721,
+        "recall": 0.9142775229357798,
+        "f1": 0.6397191574724173
+      }
+    },
+    "by_cold_start": {
+      "train_catalog": {
+        "articles": 780,
+        "fields": 1560,
+        "fields_with_reference_entities": 1146,
+        "full": {
+          "predicted": 5448,
+          "reference": 2599,
+          "exact_matches": 1917,
+          "overlap_matches": 2367,
+          "exact": {
+            "precision": 0.35187224669603523,
+            "recall": 0.7375913813005002,
+            "f1": 0.47645085124891257
+          },
+          "overlap": {
+            "precision": 0.43447136563876654,
+            "recall": 0.9107348980377068,
+            "f1": 0.588293774077296
+          }
+        },
+        "restricted": {
+          "predicted": 4900,
+          "reference": 2599,
+          "exact_matches": 1917,
+          "overlap_matches": 2367,
+          "exact": {
+            "precision": 0.39122448979591834,
+            "recall": 0.7375913813005002,
+            "f1": 0.5112681690892119
+          },
+          "overlap": {
+            "precision": 0.48306122448979594,
+            "recall": 0.9107348980377068,
+            "f1": 0.6312841712228296
+          }
+        }
+      },
+      "dev_only": {
+        "articles": 220,
+        "fields": 440,
+        "fields_with_reference_entities": 349,
+        "full": {
+          "predicted": 1711,
+          "reference": 889,
+          "exact_matches": 677,
+          "overlap_matches": 822,
+          "exact": {
+            "precision": 0.3956750438340152,
+            "recall": 0.7615298087739033,
+            "f1": 0.5207692307692307
+          },
+          "overlap": {
+            "precision": 0.4804208065458796,
+            "recall": 0.9246344206974129,
+            "f1": 0.6323076923076922
+          }
+        },
+        "restricted": {
+          "predicted": 1582,
+          "reference": 889,
+          "exact_matches": 677,
+          "overlap_matches": 822,
+          "exact": {
+            "precision": 0.4279393173198483,
+            "recall": 0.7615298087739033,
+            "f1": 0.547956292998786
+          },
+          "overlap": {
+            "precision": 0.5195954487989887,
+            "recall": 0.9246344206974129,
+            "f1": 0.6653176851477135
+          }
+        }
+      }
+    }
+  }
+}

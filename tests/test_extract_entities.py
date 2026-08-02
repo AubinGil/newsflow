@@ -4,12 +4,14 @@ import unittest
 import pandas as pd
 
 from src.nlp.extract_entities import (
+    ROOT,
     LocalGlinerClient,
     combined_article_text,
     evaluate_annotations,
     normalize_entities,
     overlap_matches,
     reference_spans,
+    repo_relative,
     split_article_entities,
 )
 
@@ -130,13 +132,63 @@ class BackendTests(unittest.TestCase):
         client = LocalGlinerClient("urchade/gliner_multi-v2.1")
         self.assertEqual(
             client.describe(),
-            {"backend": "local", "model": "urchade/gliner_multi-v2.1"},
+            {"backend": "local", "model": "urchade/gliner_multi-v2.1", "device": "cpu"},
         )
 
     def test_report_provenance_distinguishes_the_two_backends(self):
         local = LocalGlinerClient("some/checkpoint").describe()
         self.assertEqual(local["backend"], "local")
         self.assertNotIn("service_url", local)
+
+
+class ReportPathTests(unittest.TestCase):
+    """The runs/*.json reports are committed, so they must not carry local paths."""
+
+    def test_paths_inside_the_repository_are_recorded_relative(self):
+        self.assertEqual(
+            repo_relative(ROOT / "runs" / "example.json"), "runs/example.json"
+        )
+
+    def test_paths_outside_the_repository_are_left_alone(self):
+        outside = ROOT.parent / "elsewhere.json"
+        self.assertEqual(repo_relative(outside), str(outside))
+
+
+class MultiArmScoringTests(unittest.TestCase):
+    """One scorer serves every arm, so arms cannot differ by how they were measured."""
+
+    def frame(self, suffix: str, in_train: bool = True) -> pd.DataFrame:
+        return pd.DataFrame([{
+            "title_entities": json.dumps([
+                {"SurfaceForms": ["Toronto"], "OccurrenceOffsets": [0]}
+            ]),
+            "abstract_entities": "[]",
+            f"title_entities_{suffix}": json.dumps([
+                {"start": 0, "end": 7, "text": "Toronto", "label": "GPE"}
+            ]),
+            f"abstract_entities_{suffix}": "[]",
+            "in_train_catalog": in_train,
+        }])
+
+    def test_a_different_arm_is_scored_by_naming_its_columns(self):
+        report = evaluate_annotations(self.frame("spacy"), "spacy")
+        self.assertEqual(report["predictions"], "spacy")
+        self.assertEqual(report["full"]["exact"]["recall"], 1.0)
+
+    def test_missing_columns_for_an_arm_fail_loudly(self):
+        with self.assertRaises(AttributeError):
+            evaluate_annotations(self.frame("spacy"), "gazetteer")
+
+    def test_cold_start_split_partitions_the_articles(self):
+        frame = pd.concat([self.frame("gliner", True), self.frame("gliner", False)])
+        report = evaluate_annotations(frame)
+        self.assertEqual(report["articles"], 2)
+        self.assertEqual(report["by_cold_start"]["train_catalog"]["articles"], 1)
+        self.assertEqual(report["by_cold_start"]["dev_only"]["articles"], 1)
+
+    def test_split_is_omitted_when_the_catalog_flag_is_absent(self):
+        frame = self.frame("gliner").drop(columns=["in_train_catalog"])
+        self.assertNotIn("by_cold_start", evaluate_annotations(frame))
 
 
 if __name__ == "__main__":

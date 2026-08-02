@@ -481,3 +481,177 @@ Artifacts:
 - `src/nlp/extract_entities.py`
 - `src/nlp/gliner_service.py` (reference server for the `/health` + `/redact` contract)
 - `runs/gliner-ner-1000.json`
+
+## Phase 3a: NER arm comparison
+
+Four mention detectors on the same 1,000 articles ordered by `item_id`, the same
+twelve labels, the same 0.3 threshold, and one scorer. Every arm writes
+`title_entities_<arm>` / `abstract_entities_<arm>` into the same parquet schema and
+is read by the same `evaluate_annotations`, so no difference below can come from a
+difference in how an arm was measured. The reference is 3,488 MIND surface-form
+spans over 2,000 fields, of which 1,495 carry any reference entity.
+
+| Arm | Predictions | Exact R | Overlap R | Exact P (full) | Exact P (restricted) | Exact F1 (restricted) |
+|---|---:|---:|---:|---:|---:|---:|
+| `nvidia/gliner-PII` (incumbent) | 5,107 | 0.7282 | 0.8294 | 0.4974 | **0.5603** | **0.6333** |
+| `urchade/gliner_multi-v2.1` | 7,203 | 0.7632 | 0.8879 | 0.3696 | 0.4284 | 0.5488 |
+| spaCy `en_core_web_trf` | 7,159 | 0.7437 | 0.9143 | 0.3623 | 0.4002 | 0.5204 |
+| train-only gazetteer | 12,126 | **0.8125** | **0.9260** | 0.2337 | 0.2665 | 0.4014 |
+
+Recall is identical on both denominators by construction, so it is reported once.
+
+### Recall alone cannot select, because it tracks prediction volume
+
+The ranking by recall is the exact reverse of the ranking by precision, and both
+track the number of spans each arm emits. The gazetteer takes the recall crown by
+predicting 12,126 spans against a 3,488-span reference — 3.5 references' worth of
+guesses. That is not a detector winning; that is a detector spending.
+
+Step 0 established that precision is bounded above by MIND's linker coverage and
+made recall the primary signal. That reasoning still holds, but it was incomplete:
+recall is only meaningful against a fixed prediction budget, and these arms do not
+share one. Neither number selects an arm on its own, and the pair of them
+under-determines the choice.
+
+The one comparison the sample does support is between the two model arms, because
+they landed at almost the same budget — 7,203 and 7,159 predictions, a 0.6%
+difference. There they split: `gliner_multi` is better on exact recall (0.7632 vs
+0.7437) and spaCy is better on boundary-tolerant recall (0.9143 vs 0.8879). An arm
+that wins one recall metric and loses the other at matched volume is a tie, which is
+the case [PLAN_NER.md](PLAN_NER.md) anticipated. Cost was not used as the tie-break
+because no per-arm latency was measured; that is a gap in this run, not a finding.
+
+The incumbent PII checkpoint posts the **best exact F1 of any arm** (0.6333). This
+should be read as the metric behaving exactly as Step 0 predicted rather than as a
+result: the most conservative arm scores best on a reference that rewards
+abstention. It is the strongest available demonstration that F1 on this reference is
+not a detector-quality ranking.
+
+### The memorization probe: entities recur even when articles do not
+
+The gazetteer holds 37,160 surface forms drawn from the 51,282 train-catalog
+articles only. Forms an article supplied entirely by itself are withheld when that
+same article is scored, otherwise every training article trivially retrieves its own
+annotations.
+
+| Arm | Exact R, train catalog (780) | Exact R, dev-only (220) | Δ |
+|---|---:|---:|---:|
+| `nvidia/gliner-PII` | 0.7257 | 0.7357 | +0.0100 |
+| `urchade/gliner_multi-v2.1` | 0.7638 | 0.7615 | −0.0023 |
+| spaCy `en_core_web_trf` | 0.7376 | 0.7615 | +0.0239 |
+| train-only gazetteer | 0.8061 | **0.8313** | **+0.0252** |
+| gazetteer, self-leak control | 0.9700 | 0.8313 | −0.1387 |
+
+The plan expected gazetteer recall to collapse on dev-only articles while the neural
+arms held. **It does not collapse. It rises**, and by more than any neural arm gains
+on the same split. A lexicon built only from articles in the training catalog
+recovers 83% of the exact mention spans in articles that were never in it.
+
+The self-leak control is what makes this readable. Without leave-one-out, the
+gazetteer scores 0.9700 on train-catalog articles — it is reciting their own
+annotations — while the dev-only figure is unchanged at 0.8313, because a dev-only
+article can never have contributed to a train-only gazetteer. The control moves
+exactly the row it should and leaves the other untouched, so the 0.8313 is not a
+leakage artifact.
+
+This qualifies the headline Phase 1 finding rather than extending it. 46.29% of
+dev-clicked articles are absent from the training catalog, but the *entities* in
+those articles are largely not new. Item churn and entity churn are different
+quantities in this dataset, and the cold-start problem the recommender faces does
+not transfer to the entity layer. A cheap lexicon is a viable component of the
+pipeline in a way that a cheap item model was not.
+
+Case folding was tested and rejected: it costs recall as well as precision.
+
+| Gazetteer variant | Forms | Predictions | Exact R | Exact P (restricted) |
+|---|---:|---:|---:|---:|
+| case-sensitive, leave-one-out (selected) | 37,160 | 12,126 | **0.8125** | **0.2665** |
+| case-insensitive, leave-one-out | 37,160 | 16,904 | 0.7741 | 0.1850 |
+| case-sensitive, self-leaking (control) | 37,160 | 12,237 | 0.9346 | 0.3034 |
+
+Lowercasing adds 4,778 predictions and *loses* 3.8 recall points: short forms match
+common words, and a spurious longer match consumes characters that a correct shorter
+match would have claimed under longest-first, non-overlapping matching.
+
+### Typed regex coverage — separate table, not comparable to the arms above
+
+Scored against MIND spans, these types would post near-zero recall, because MIND's
+reference is Wikidata-linked entities and money, percentages, dates and scores are
+largely absent from it. That would measure the reference, not the extractor. Coverage
+counts on the same 1,000 articles:
+
+| Type | Spans | Articles (of 1,000) |
+|---|---:|---:|
+| date | 474 | 351 |
+| company → ticker | 89 | 47 |
+| score | 85 | 51 |
+| money | 65 | 49 |
+| time | 50 | 42 |
+| percent | 24 | 15 |
+| url | 4 | 4 |
+| **total** | **791** | — |
+
+Precision on a 100-span random audit (seed 42) is **97/100**. The audit was performed
+by the assistant, not by an independent human annotator, and
+`runs/typed-regex-audit-verdicts.json` records that along with every rejected span.
+
+The aggregate hides where the risk is. All three errors are in the numeric patterns
+that have no lexical anchor, and `score` alone accounts for two of eight sampled
+spans — a locomotive wheel arrangement (`4-8-8-4`) and a hyphenated date (`11-11`).
+Read `score` as roughly 0.75 precision, not 0.97. Separately, 57 of the 68 sampled
+date spans are bare weekday names, which are correct but carry no absolute date
+without the article timestamp, so date coverage is inflated relative to its value.
+
+### Selection
+
+`urchade/gliner_multi-v2.1` replaces `nvidia/gliner-PII` as the Newsflow mention
+detector. It dominates the incumbent on the primary signal at every split — exact
+recall 0.7632 vs 0.7282, overlap recall 0.8879 vs 0.8294 — and it is in-distribution
+for the twelve-label news schema rather than a PII checkpoint borrowed because its
+service happened to be running. It ties with spaCy on the metrics; the tie-break is
+that GLiNER's label set can be re-pointed at news-specific types without retraining,
+which is a product argument, not a measured one, and is labelled as such.
+
+The gazetteer is **not** selected as a detector — 0.2665 precision is unusable
+standalone — but it is retained as a component: it is the cheapest arm by a wide
+margin, needs no model, and its cold-start behaviour is better than any neural arm's.
+
+Two honest ceilings on all of the above. The four arms do not cleanly separate on
+this reference, which is a partial trigger of this plan's own abandon condition:
+MIND's entity labels are usable for *ordering* arms by recall but not for declaring
+a detector good, and any future NER claim needs a reference annotated for detection
+rather than for linking. And this remains one sample, one threshold, one label set —
+threshold and label calibration are still deferred, and deliberately were not tuned
+here, since tuning on the comparison sample and then reporting the comparison would
+invalidate it.
+
+Artifacts:
+
+- `src/nlp/extract_entities_spacy.py`, `src/nlp/extract_entities_gazetteer.py`,
+  `src/nlp/typed_regex.py`
+- `runs/gliner-multi-ner-1000.json`, `runs/spacy-ner-1000.json`
+- `runs/gazetteer-ner-1000.json` (+ `-nocase`, `-selfleak` variants)
+- `runs/typed-regex-1000.json`, `runs/typed-regex-audit-sample.json`,
+  `runs/typed-regex-audit-verdicts.json`
+
+Reproduction:
+
+```powershell
+python src\nlp\extract_entities.py --local-model urchade/gliner_multi-v2.1 --limit 1000 `
+  --device cuda --output data\processed\articles_ner_gliner_multi_1000.parquet `
+  --report runs\gliner-multi-ner-1000.json
+
+python -m spacy download en_core_web_trf
+python -m src.nlp.extract_entities_spacy
+
+python -m src.nlp.extract_entities_gazetteer                  # add --ignore-case / --keep-own-forms
+python -m src.nlp.typed_regex
+```
+
+All four arms share the main environment. The spaCy arm was first run from a separate
+venv on the assumption that `spacy-transformers` — which pins `transformers<4.53.3`
+against the `transformers>=5` that `gliner` requires — was needed. It is not:
+`en_core_web_trf` 3.8 depends on `spacy-curated-transformers`, which does not depend
+on `transformers` at all. Re-running the arm in the main venv reproduced the isolated
+run's report exactly, so the extra environment was dropped. Do not add
+`spacy-transformers` to `requirements.txt`; it would reintroduce the conflict.

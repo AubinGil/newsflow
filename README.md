@@ -17,7 +17,7 @@ retrieval, ranking and evaluation half:
 | FAISS vector index (exact vs HNSW) | Built, benchmarked |
 | Encoder comparison (BGE vs Nemotron) | Built, benchmarked |
 | Cross-encoder reranking | Built, four configurations, three rejected |
-| GLiNER mention detection | Built, evaluated on 1,000 MIND articles |
+| Mention detection (NER) | Built, four arms compared on 1,000 MIND articles |
 | Local demo server and UI | Built, serves the trained checkpoint (see below) |
 | Duplicate detection | **Not built** (PLAN phase 3) |
 | Live RSS ingestion | **Not built** (PLAN phase 4) |
@@ -132,33 +132,49 @@ GLiNER service, writes resumable Parquet checkpoints, and scores mention detecti
 against MIND's supplied surface forms. Labels, normalized entity names and Wikidata
 linking are all outside the reported score.
 
-| Checkpoint | Sample | Denominator | Exact P | Exact R | Exact F1 | Overlap F1 |
-|---|---:|---|---:|---:|---:|---:|
-| `nvidia/gliner-PII` | 1,000 articles | full | 0.4974 | 0.7282 | 0.5910 | 0.6732 |
-| `nvidia/gliner-PII` | 1,000 articles | restricted | 0.5603 | 0.7282 | 0.6333 | 0.7214 |
+Four arms, one sample of 1,000 articles, one threshold, one scorer. Recall is identical
+on both denominators by construction, so it is listed once.
+
+| Arm | Predictions | Exact R | Overlap R | Exact P (restricted) |
+|---|---:|---:|---:|---:|
+| `nvidia/gliner-PII` (was the incumbent) | 5,107 | 0.7282 | 0.8294 | **0.5603** |
+| `urchade/gliner_multi-v2.1` (**selected**) | 7,203 | 0.7632 | 0.8879 | 0.4284 |
+| spaCy `en_core_web_trf` | 7,159 | 0.7437 | 0.9143 | 0.4002 |
+| train-only gazetteer | 12,126 | **0.8125** | **0.9260** | 0.2665 |
 
 Two denominators are reported because MIND annotates Wikidata-*linked* entities only:
 a correctly detected mention its linker could not resolve scores as a false positive,
 and 505 of the 2,000 scored fields carry no reference at all. `restricted` drops those
-fields. **Recall is identical under both by construction**, so the restriction isolates
-precision — which is why recall leads here and precision is a bounded-above diagnostic.
-Full reasoning and the measured effect are in RESULTS.md.
+fields, which isolates precision. Full reasoning is in RESULTS.md.
 
-The measured checkpoint is a **PII-specialized** GLiNER model reused with a
-twelve-label news schema, because it was the service already running locally.
-GLiNER is zero-shot over arbitrary labels, so this runs, but labels such as
-`work of art` and `sports team` are off-distribution for it. Even on the restricted
-denominator it over-predicts, so this is a starting point rather than a selection;
-[PLAN_NER.md](PLAN_NER.md) plans the comparison against a general-purpose checkpoint,
-a supervised spaCy baseline and a train-only gazetteer.
+**The recall ranking is the reverse of the precision ranking, and both track how many
+spans an arm emits** — the gazetteer wins recall by guessing 3.5 references' worth of
+spans. Recall leads here because precision is bounded above by the linker, but recall
+only means something against a fixed prediction budget, and these arms do not share
+one. The two model arms happen to land within 0.6% of each other on volume, and there
+they tie: GLiNER wins exact recall, spaCy wins boundary-tolerant recall.
 
-Run a checkpoint in-process — no service required:
+The most conservative arm, the PII checkpoint, posts the best exact F1 of all four.
+That is the reference rewarding abstention exactly as predicted, not a detector
+result — which is the clearest evidence in the project that F1 against MIND's entity
+labels is not a detector-quality ranking.
+
+The **train-only gazetteer** is the finding worth reading. Built only from surface
+forms in training-catalog articles, with each article's self-supplied forms withheld,
+it recovers 83% of exact mention spans on dev-only articles — *more* than on articles
+it was built from (0.8313 vs 0.8061). Entities recur even where articles do not, so
+the 46.29% item cold-start figure does not carry over to the entity layer.
 
 ```powershell
 pip install gliner
 python src\nlp\extract_entities.py --local-model urchade/gliner_multi-v2.1 --limit 1000 `
-  --output data\processed\articles_ner_1000.parquet `
-  --report runs\gliner-ner-1000.json
+  --device cuda --output data\processed\articles_ner_gliner_multi_1000.parquet `
+  --report runs\gliner-multi-ner-1000.json
+
+python -m spacy download en_core_web_trf
+python -m src.nlp.extract_entities_spacy       # supervised baseline
+python -m src.nlp.extract_entities_gazetteer   # train-only gazetteer, leave-one-out
+python -m src.nlp.typed_regex                  # dates/money/scores/tickers, separate table
 ```
 
 To reproduce the original row instead, `src/nlp/gliner_service.py` is a

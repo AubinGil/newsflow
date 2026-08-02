@@ -1,0 +1,26 @@
+{
+  "scope": "typed extraction; NOT scored against MIND spans and NOT an NER arm",
+  "reason": "MIND's reference is Wikidata-linked entities; money, percentages, dates and scores are largely absent from it, so recall against that reference would measure the reference, not the extractor",
+  "articles": 1000,
+  "total_spans": 791,
+  "spans_by_type": {
+    "date": 474,
+    "company_ticker": 89,
+    "score": 85,
+    "money": 65,
+    "time": 50,
+    "percent": 24,
+    "url": 4
+  },
+  "articles_with_type": {
+    "date": 351,
+    "score": 51,
+    "money": 49,
+    "company_ticker": 47,
+    "time": 42,
+    "percent": 15,
+    "url": 4
+  },
+  "audit_sample": "runs/typed-regex-audit-sample.json",
+  "audit_seed": 42
+}

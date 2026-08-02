@@ -145,20 +145,34 @@ that denominator would report failure where there is none. Report typed coverage
 counts on the 1,000-article sample plus manual precision on a 100-span audit, in its
 own table, explicitly not comparable to the arms above.
 
-## Deliverable
+## Deliverable — **DONE**
 
-One table in RESULTS.md, four rows, both denominators, recall leading:
+Landed in RESULTS.md under "Phase 3a: NER arm comparison". Recall is identical on both
+denominators by construction, so it is one column:
 
-| Arm | Restricted R | Restricted P | Full R | Full P | Notes |
-|---|---|---|---|---|---|
-| `nvidia/gliner-PII` (current) | | | 0.7282 | 0.4974 | off-distribution checkpoint |
-| `urchade/gliner_multi-v2.1` | | | | | in-distribution zero-shot |
-| spaCy `en_core_web_trf` | | | | | supervised, no service |
-| train-only gazetteer | | | | | split by cold-start status |
+| Arm | Predictions | R (both) | Restricted P | Full P | Notes |
+|---|---:|---:|---:|---:|---|
+| `nvidia/gliner-PII` (was current) | 5,107 | 0.7282 | 0.5603 | 0.4974 | off-distribution checkpoint |
+| `urchade/gliner_multi-v2.1` | 7,203 | 0.7632 | 0.4284 | 0.3696 | **selected** |
+| spaCy `en_core_web_trf` | 7,159 | 0.7437 | 0.4002 | 0.3623 | supervised, ties GLiNER |
+| train-only gazetteer | 12,126 | 0.8125 | 0.2665 | 0.2337 | best recall, unusable precision |
 
-Plus the typed-regex coverage table, and a written finding. Selected arm becomes the
-Newsflow mention detector; the rest stay in RESULTS.md as the rejected configurations,
-matching how the four reranking configurations were reported.
+Three results the plan did not anticipate, all written up in RESULTS.md:
+
+1. **Recall tracks prediction volume**, so recall-leading does not by itself select an
+   arm. Step 0 was right that precision is unreliable here and wrong to conclude that
+   recall alone is therefore sufficient. Only the two model arms are directly
+   comparable, because only they landed at the same budget — and they tie.
+2. **The incumbent PII checkpoint posts the best exact F1.** That is the metric
+   rewarding abstention exactly as Step 0 predicted, and it is the cleanest available
+   evidence that F1 on this reference does not rank detectors.
+3. **Gazetteer recall rises on cold-start articles** (0.8313 dev-only vs 0.8061
+   train-catalog), the opposite of the predicted collapse, with a self-leak control
+   confirming it is not leakage. Item churn does not imply entity churn.
+
+Steps 1–4 are complete. What remains open is threshold and label calibration on a
+separate sample, still deliberately deferred, and per-arm latency, which was never
+measured and so could not serve as the tie-break this plan called for.
 
 ## Non-goals and honest ceilings
 

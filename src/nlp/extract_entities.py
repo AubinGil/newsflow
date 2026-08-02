@@ -18,6 +18,18 @@ DEFAULT_LABELS = (
 )
 
 
+def repo_relative(path: Path) -> str:
+    """Render a path relative to the repository root.
+
+    The `runs/*.json` reports are committed, so an absolute path would publish the
+    author's home directory. Paths outside the repository are left as they are.
+    """
+    try:
+        return Path(path).resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
 def normalize_entities(entities: Iterable[dict]) -> list[dict]:
     """Coerce entity records to one shape regardless of backend.
 
@@ -78,8 +90,9 @@ class LocalGlinerClient:
     The HTTP client remains for reproducing the original `nvidia/gliner-PII` row.
     """
 
-    def __init__(self, model_name: str) -> None:
+    def __init__(self, model_name: str, device: str = "cpu") -> None:
         self.model_name = model_name
+        self.device = device
         self._model = None
 
     def load(self):
@@ -90,7 +103,8 @@ class LocalGlinerClient:
                 raise RuntimeError(
                     "The gliner package is required for --local-model: pip install gliner"
                 ) from exc
-            self._model = GLiNER.from_pretrained(self.model_name)
+            model = GLiNER.from_pretrained(self.model_name)
+            self._model = model.to(self.device).eval()
         return self._model
 
     def health(self) -> dict:
@@ -98,7 +112,7 @@ class LocalGlinerClient:
         return {"model": self.model_name}
 
     def describe(self) -> dict:
-        return {"backend": "local", "model": self.model_name}
+        return {"backend": "local", "model": self.model_name, "device": self.device}
 
     def extract(self, text: str, labels: Iterable[str], threshold: float) -> list[dict]:
         entities = self.load().predict_entities(text, list(labels), threshold=threshold)
@@ -184,29 +198,29 @@ def summarize(totals: dict) -> dict:
     }
 
 
-def evaluate_annotations(articles: pd.DataFrame) -> dict:
-    """Score mention detection on two denominators.
+def prediction_columns(suffix: str) -> tuple[tuple[str, str], ...]:
+    """Every arm writes the same two columns under its own suffix.
 
-    MIND annotates Wikidata-*linked* entities only, so a correctly detected mention
-    its linker could not resolve is absent from the reference and scores as a false
-    positive. Many fields carry no reference entity at all, yet predictions on them
-    still count against precision, where the achievable precision is zero.
-
-    `full` keeps that original denominator for continuity. `restricted` drops fields
-    with no reference entity. Recall is identical under both by construction — an
-    unreferenced field contributes nothing to either the matches or the reference
-    count — so the restriction isolates precision, which is why recall is the
-    trustworthy selection signal and precision is only a bounded-above diagnostic.
+    One scorer therefore serves GLiNER, spaCy and the gazetteer, so a difference
+    between two arms can never come from a difference in how they were measured.
     """
-    blank = lambda: {"predicted": 0, "reference": 0, "exact_matches": 0, "overlap_matches": 0}
-    full, restricted = blank(), blank()
+    return (
+        ("title_entities", f"title_entities_{suffix}"),
+        ("abstract_entities", f"abstract_entities_{suffix}"),
+    )
+
+
+def blank_totals() -> dict[str, int]:
+    return {"predicted": 0, "reference": 0, "exact_matches": 0, "overlap_matches": 0}
+
+
+def accumulate(articles: pd.DataFrame, suffix: str) -> dict:
+    """Total the per-field counts on both denominators."""
+    full, restricted = blank_totals(), blank_totals()
     fields = fields_with_references = 0
 
     for row in articles.itertuples(index=False):
-        for source, output in (
-            ("title_entities", "title_entities_gliner"),
-            ("abstract_entities", "abstract_entities_gliner"),
-        ):
+        for source, output in prediction_columns(suffix):
             references = reference_spans(getattr(row, source))
             predictions = predicted_spans(json.loads(getattr(row, output)))
             counts = {
@@ -224,14 +238,45 @@ def evaluate_annotations(articles: pd.DataFrame) -> dict:
                     restricted[key] += value
 
     return {
-        "scope": "mention detection; labels and Wikidata IDs are not evaluated",
         "articles": len(articles),
         "fields": fields,
         "fields_with_reference_entities": fields_with_references,
-        "primary_metric": "recall; precision is bounded above by MIND's linker coverage",
         "full": summarize(full),
         "restricted": summarize(restricted),
     }
+
+
+def evaluate_annotations(articles: pd.DataFrame, suffix: str = "gliner") -> dict:
+    """Score mention detection on two denominators.
+
+    MIND annotates Wikidata-*linked* entities only, so a correctly detected mention
+    its linker could not resolve is absent from the reference and scores as a false
+    positive. Many fields carry no reference entity at all, yet predictions on them
+    still count against precision, where the achievable precision is zero.
+
+    `full` keeps that original denominator for continuity. `restricted` drops fields
+    with no reference entity. Recall is identical under both by construction — an
+    unreferenced field contributes nothing to either the matches or the reference
+    count — so the restriction isolates precision, which is why recall is the
+    trustworthy selection signal and precision is only a bounded-above diagnostic.
+
+    When the catalog flag is present, the same scores are also reported split by
+    cold-start status. That split exists for the gazetteer arm, but it is computed
+    for every arm so the neural arms supply the contrast.
+    """
+    report = {
+        "scope": "mention detection; labels and Wikidata IDs are not evaluated",
+        "predictions": suffix,
+        "primary_metric": "recall; precision is bounded above by MIND's linker coverage",
+        **accumulate(articles, suffix),
+    }
+    if "in_train_catalog" in articles.columns:
+        seen = articles["in_train_catalog"].astype(bool)
+        report["by_cold_start"] = {
+            "train_catalog": accumulate(articles[seen], suffix),
+            "dev_only": accumulate(articles[~seen], suffix),
+        }
+    return report
 
 
 def write_rows(rows: list[dict], output_path: Path) -> None:
@@ -295,7 +340,7 @@ def annotate_articles(
         **client.describe(),
         "threshold": threshold,
         "labels": list(labels),
-        "output": str(output_path),
+        "output": repo_relative(output_path),
         "evaluation": evaluate_annotations(result),
     }
     report_path = report_path or output_path.with_suffix(".json")
@@ -306,7 +351,7 @@ def annotate_articles(
     return report
 
 
-def rescore(annotated_path: Path, report_path: Path) -> dict:
+def rescore(annotated_path: Path, report_path: Path, suffix: str = "gliner") -> dict:
     """Recompute the report from an existing annotation parquet, with no model call.
 
     Scoring changes should not require re-running inference; the predictions are
@@ -323,12 +368,13 @@ def rescore(annotated_path: Path, report_path: Path) -> dict:
         "model": previous.get("model", "unknown"),
         "threshold": previous.get("threshold"),
         "labels": previous.get("labels", []),
-        "output": str(annotated_path),
+        "output": repo_relative(annotated_path),
         "rescored_from_annotations": True,
-        "evaluation": evaluate_annotations(pd.read_parquet(annotated_path)),
+        "evaluation": evaluate_annotations(pd.read_parquet(annotated_path), suffix),
     }
-    if "service_url" in previous:
-        report["service_url"] = previous["service_url"]
+    for key in ("service_url", "device"):
+        if key in previous:
+            report[key] = previous[key]
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
@@ -345,6 +391,11 @@ def main() -> None:
              "omit to call the HTTP service at --url instead",
     )
     parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--device", default="cpu", help="torch device for --local-model")
+    parser.add_argument(
+        "--predictions", default="gliner",
+        help="column suffix to score with --rescore (gliner, spacy, gazetteer)",
+    )
     parser.add_argument("--labels", nargs="+", default=list(DEFAULT_LABELS))
     parser.add_argument("--threshold", type=float, default=0.3)
     parser.add_argument("--timeout", type=float, default=120)
@@ -358,14 +409,14 @@ def main() -> None:
     args = parser.parse_args()
     if args.rescore:
         report_path = args.report or args.output.with_suffix(".json")
-        print(json.dumps(rescore(args.output, report_path), indent=2))
+        print(json.dumps(rescore(args.output, report_path, args.predictions), indent=2))
         return
     if not 0 <= args.threshold <= 1:
         parser.error("--threshold must be between 0 and 1")
     if args.checkpoint_every < 0:
         parser.error("--checkpoint-every cannot be negative")
     if args.local_model:
-        client = LocalGlinerClient(args.local_model)
+        client = LocalGlinerClient(args.local_model, args.device)
         try:
             client.health()
         except RuntimeError as exc:

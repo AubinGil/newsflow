@@ -17,8 +17,12 @@ faiss-cpu
 
 # Phase 3
 # datasketch
-# spacy
-# gliner   # only for --local-model / gliner_service.py; the HTTP path needs just requests
+gliner   # only for --local-model / gliner_service.py; the HTTP path needs just requests
+spacy
+spacy-curated-transformers   # what en_core_web_trf 3.8 actually needs.
+# Do NOT add spacy-transformers: it pins transformers<4.53.3 and gliner needs >=5.
+# en_core_web_trf does not require it, so both arms share one environment.
+# The model itself is not on PyPI: python -m spacy download en_core_web_trf
 
 # Phase 4
 # feedparser

@@ -1,0 +1,45 @@
+{
+  "sample": "runs/typed-regex-audit-sample.json",
+  "sample_size": 100,
+  "seed": 42,
+  "auditor": "assistant (Claude), not a human annotator; recorded so this is not mistaken for an independent human evaluation",
+  "criterion": "a span is correct if its characters are a genuine instance of its assigned type; a wrong type, or a boundary that splits a longer named entity, counts as incorrect",
+  "correct": 97,
+  "incorrect": 3,
+  "precision": 0.97,
+  "incorrect_spans": [
+    {
+      "type": "score",
+      "text": "8-4",
+      "context": "the only working 4-8-8-4 \"Big Boy\" in operation",
+      "why": "locomotive wheel arrangement, not a sporting score"
+    },
+    {
+      "type": "score",
+      "text": "11-11",
+      "context": "So it'll be 11:11.11 on 11-11. A lot of people make a wish",
+      "why": "a date written with a hyphen, claimed by the score pattern"
+    },
+    {
+      "type": "date",
+      "text": "Friday",
+      "context": "closed the doors of its 157 stories on \"Black Friday,\" the busiest shopping day",
+      "why": "matched the weekday inside the holiday name Black Friday, splitting a longer entity"
+    }
+  ],
+  "by_type": {
+    "date": {"sampled": 68, "correct": 67},
+    "company_ticker": {"sampled": 10, "correct": 10},
+    "score": {"sampled": 8, "correct": 6},
+    "money": {"sampled": 5, "correct": 5},
+    "time": {"sampled": 5, "correct": 5},
+    "percent": {"sampled": 3, "correct": 3},
+    "url": {"sampled": 1, "correct": 1}
+  },
+  "notes": [
+    "Every error is in the two numeric patterns that have no lexical anchor. `score` carries all the risk: 2 of its 8 sampled spans are wrong, because a bare digit-hyphen-digit is genuinely ambiguous between scores, dates and model numbers. Read the score type as ~0.75 precision on this sample, not 0.97.",
+    "57 of the 68 sampled date spans are bare weekday names. They are correct date references but carry no absolute date without the article timestamp, so date coverage is inflated relative to how useful it is.",
+    "Time spans exclude a trailing period ('9:15 p.m' not '9:15 p.m.') because the abbreviation's final period is ambiguous with the sentence end. Counted correct: the type and the extent of the time itself are right.",
+    "The company->ticker map is point-in-time. Facebook->FB and Twitter->TWTR were correct for MIND's 2019 window but are stale today (META, delisted). Span detection is unaffected; the emitted symbol would need refreshing for live use."
+  ]
+}
