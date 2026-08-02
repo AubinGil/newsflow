@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore personalized news recommendations from the Newsflow research system.">
+  <title>Newsflow — Your signal desk</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/" aria-label="Newsflow home"><span>NEWS</span><i></i><span>FLOW</span></a>
+    <form class="search" id="search-form" role="search">
+      <label class="sr-only" for="search-input">Search articles</label>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Search the catalog" required>
+      <button type="submit">Find stories <span aria-hidden="true">↗</span></button>
+    </form>
+    <div class="system-state"><span class="pulse" aria-hidden="true"></span><span id="catalog-state">Loading signal…</span></div>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Personalized news, with receipts</p>
+        <h1 id="page-title">Your signal<br><em>desk.</em></h1>
+      </div>
+      <p class="intro-copy">Choose a reading profile. Newsflow traces every recommendation back to a recent story, then balances your interests with what is moving now.</p>
+    </section>
+
+    <section class="profiles" aria-labelledby="profiles-heading">
+      <div class="section-label">
+        <span id="profiles-heading">Reading profile</span>
+        <span>Switch perspective</span>
+      </div>
+      <div class="profile-list" id="profile-list" role="list"></div>
+    </section>
+
+    <section id="feed-view" aria-live="polite" aria-busy="true">
+      <div class="feed-heading">
+        <div>
+          <p class="eyebrow" id="feed-kicker">Today’s edition</p>
+          <h2 id="feed-title">Reading the signal</h2>
+        </div>
+        <button class="quiet-button" id="reset-search" type="button" hidden>Back to your feed</button>
+      </div>
+
+      <div class="lead-layout">
+        <article class="lead-card loading-card" id="lead-story"></article>
+        <aside class="reading-trail" aria-labelledby="trail-title">
+          <div class="section-label"><span id="trail-title">Reading trail</span><span>Most recent</span></div>
+          <div id="history-list"></div>
+          <div class="method-note">
+            <span>How this edition is made</span>
+            <p>Personal relevance carries 90% of the score. A 24-hour popularity signal carries the remaining 10%. The signal number ranks each story against the others in this edition; it is not a probability.</p>
+          </div>
+        </aside>
+      </div>
+
+      <div class="story-grid" id="story-grid"></div>
+      <div class="empty-state" id="empty-state" hidden>
+        <p>No stories matched that search.</p>
+        <button type="button" class="quiet-button">Return to your feed</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Newsflow / MIND-small research demo</span>
+    <span>Recommendations are experimental, not editorial judgments.</span>
+  </footer>
+  <script src="/app.js" defer></script>
+</body>
+</html>
