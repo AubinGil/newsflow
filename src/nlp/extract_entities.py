@@ -18,6 +18,25 @@ DEFAULT_LABELS = (
 )
 
 
+def normalize_entities(entities: Iterable[dict]) -> list[dict]:
+    """Coerce entity records to one shape regardless of backend.
+
+    The HTTP and in-process backends must be byte-comparable for the same
+    checkpoint, otherwise a backend change would be indistinguishable from a model
+    change in the results table.
+    """
+    return [
+        {
+            "start": int(entity["start"]),
+            "end": int(entity["end"]),
+            "text": entity["text"],
+            "label": entity["label"],
+            "score": float(entity.get("score", 0.0)),
+        }
+        for entity in entities
+    ]
+
+
 class GlinerClient:
     """Client for the loopback-only GLiNER service reused by Newsflow."""
 
@@ -31,6 +50,13 @@ class GlinerClient:
         response.raise_for_status()
         return response.json()
 
+    def describe(self) -> dict:
+        return {
+            "backend": "http",
+            "model": self.health().get("model", "unknown"),
+            "service_url": self.base_url,
+        }
+
     def extract(self, text: str, labels: Iterable[str], threshold: float) -> list[dict]:
         response = self.session.post(
             f"{self.base_url}/redact",
@@ -41,7 +67,42 @@ class GlinerClient:
         entities = response.json().get("entities")
         if not isinstance(entities, list):
             raise RuntimeError("GLiNER response does not contain an entity list")
-        return entities
+        return normalize_entities(entities)
+
+
+class LocalGlinerClient:
+    """Run a GLiNER checkpoint in-process, with no service to start.
+
+    This is the default path for checkpoint comparisons: it puts GLiNER on the same
+    operational footing as the spaCy and gazetteer arms, none of which need a server.
+    The HTTP client remains for reproducing the original `nvidia/gliner-PII` row.
+    """
+
+    def __init__(self, model_name: str) -> None:
+        self.model_name = model_name
+        self._model = None
+
+    def load(self):
+        if self._model is None:
+            try:
+                from gliner import GLiNER
+            except ImportError as exc:
+                raise RuntimeError(
+                    "The gliner package is required for --local-model: pip install gliner"
+                ) from exc
+            self._model = GLiNER.from_pretrained(self.model_name)
+        return self._model
+
+    def health(self) -> dict:
+        self.load()
+        return {"model": self.model_name}
+
+    def describe(self) -> dict:
+        return {"backend": "local", "model": self.model_name}
+
+    def extract(self, text: str, labels: Iterable[str], threshold: float) -> list[dict]:
+        entities = self.load().predict_entities(text, list(labels), threshold=threshold)
+        return normalize_entities(entities)
 
 
 def combined_article_text(title: str, abstract: str) -> tuple[str, int]:
@@ -200,8 +261,7 @@ def annotate_articles(
     write_rows(rows, output_path)
     result = pd.DataFrame(rows)
     report = {
-        "model": client.health().get("model", "unknown"),
-        "service_url": client.base_url,
+        **client.describe(),
         "threshold": threshold,
         "labels": list(labels),
         "output": str(output_path),
@@ -220,6 +280,11 @@ def main() -> None:
     parser.add_argument("--articles", type=Path, default=ROOT / "data/processed/articles.parquet")
     parser.add_argument("--output", type=Path, default=ROOT / "data/processed/articles_ner.parquet")
     parser.add_argument("--report", type=Path)
+    parser.add_argument(
+        "--local-model",
+        help="run this GLiNER checkpoint in-process (e.g. urchade/gliner_multi-v2.1); "
+             "omit to call the HTTP service at --url instead",
+    )
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--labels", nargs="+", default=list(DEFAULT_LABELS))
     parser.add_argument("--threshold", type=float, default=0.3)
@@ -232,13 +297,21 @@ def main() -> None:
         parser.error("--threshold must be between 0 and 1")
     if args.checkpoint_every < 0:
         parser.error("--checkpoint-every cannot be negative")
-    client = GlinerClient(args.url, args.timeout)
-    try:
-        client.health()
-    except requests.RequestException as exc:
-        parser.error(
-            f"GLiNER is unavailable at {args.url}: {exc}. Start the local service first."
-        )
+    if args.local_model:
+        client = LocalGlinerClient(args.local_model)
+        try:
+            client.health()
+        except RuntimeError as exc:
+            parser.error(str(exc))
+    else:
+        client = GlinerClient(args.url, args.timeout)
+        try:
+            client.health()
+        except requests.RequestException as exc:
+            parser.error(
+                f"GLiNER is unavailable at {args.url}: {exc}. Start the service first, "
+                f"or pass --local-model to run a checkpoint in-process."
+            )
     report = annotate_articles(
         args.articles, args.output, client, tuple(args.labels), args.threshold,
         args.limit, args.checkpoint_every, args.resume, args.report,

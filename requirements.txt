@@ -18,7 +18,7 @@ faiss-cpu
 # Phase 3
 # datasketch
 # spacy
-# GLiNER is consumed through the loopback HTTP service; requests is listed above.
+# gliner   # only for --local-model / gliner_service.py; the HTTP path needs just requests
 
 # Phase 4
 # feedparser

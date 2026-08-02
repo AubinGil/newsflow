@@ -118,18 +118,22 @@ should be read in that light. A general-purpose checkpoint is the obvious next
 comparison; see the caveat on the precision denominator in RESULTS.md before
 treating these as clean detection scores.
 
-```powershell
-# Terminal 1 - reference service implementing the /health + /redact contract
-pip install gliner
-python src\nlp\gliner_service.py --model urchade/gliner_multi-v2.1 --port 8071
+Run a checkpoint in-process — no service required:
 
-# Terminal 2
-python src\nlp\extract_entities.py --limit 1000 `
+```powershell
+pip install gliner
+python src\nlp\extract_entities.py --local-model urchade/gliner_multi-v2.1 --limit 1000 `
   --output data\processed\articles_ner_1000.parquet `
   --report runs\gliner-ner-1000.json
 ```
 
-`src/nlp/gliner_service.py` is a standard-library reimplementation of the wire
-contract, provided so the run is reproducible without the original local service.
-Pointing it at a different `--model` changes the numbers.
+To reproduce the original row instead, `src/nlp/gliner_service.py` is a
+standard-library reimplementation of the HTTP contract the first run used
+(`/health` + `/redact`); start it and omit `--local-model`. Both backends normalize
+entities identically, so for a fixed checkpoint they are interchangeable and a
+backend change cannot be mistaken for a model change.
+
+```powershell
+python src\nlp\gliner_service.py --model urchade/gliner_multi-v2.1 --port 8071
+```
 

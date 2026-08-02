@@ -4,8 +4,10 @@ import unittest
 import pandas as pd
 
 from src.nlp.extract_entities import (
+    LocalGlinerClient,
     combined_article_text,
     evaluate_annotations,
+    normalize_entities,
     overlap_matches,
     reference_spans,
     split_article_entities,
@@ -61,6 +63,32 @@ class ExtractEntitiesTests(unittest.TestCase):
         self.assertEqual(report["exact_matches"], 0)
         self.assertEqual(report["overlap_matches"], 1)
         self.assertEqual(report["overlap"]["f1"], 1.0)
+
+
+class BackendTests(unittest.TestCase):
+    """The HTTP and in-process backends must be interchangeable for a fixed checkpoint."""
+
+    def test_normalization_makes_backends_byte_comparable(self):
+        # numpy-ish scalars from the in-process model vs JSON numbers from the service
+        from_service = [{"start": 0, "end": 3, "text": "Ada", "label": "person", "score": 0.9}]
+        from_local = [{"start": 0.0, "end": 3.0, "text": "Ada", "label": "person", "score": 0.9}]
+        self.assertEqual(normalize_entities(from_service), normalize_entities(from_local))
+
+    def test_normalization_defaults_a_missing_score(self):
+        normalized = normalize_entities([{"start": 1, "end": 2, "text": "x", "label": "y"}])
+        self.assertEqual(normalized[0]["score"], 0.0)
+
+    def test_local_client_records_its_checkpoint_without_loading_it(self):
+        client = LocalGlinerClient("urchade/gliner_multi-v2.1")
+        self.assertEqual(
+            client.describe(),
+            {"backend": "local", "model": "urchade/gliner_multi-v2.1"},
+        )
+
+    def test_report_provenance_distinguishes_the_two_backends(self):
+        local = LocalGlinerClient("some/checkpoint").describe()
+        self.assertEqual(local["backend"], "local")
+        self.assertNotIn("service_url", local)
 
 
 if __name__ == "__main__":

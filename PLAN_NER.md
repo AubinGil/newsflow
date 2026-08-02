@@ -55,16 +55,28 @@ table updated, prior number preserved and explained rather than overwritten.
 ## Step 1 — `urchade/gliner_multi-v2.1` (in-distribution zero-shot)
 
 Same harness, same 1,000 articles ordered by `item_id`, same twelve labels, same
-0.3 threshold. Only the checkpoint changes — served through
-`src/nlp/gliner_service.py --model urchade/gliner_multi-v2.1`.
+0.3 threshold. Only the checkpoint changes:
+
+```powershell
+python src\nlp\extract_entities.py --local-model urchade/gliner_multi-v2.1 --limit 1000
+```
 
 This is the same experimental shape as the BGE → Nemotron encoder swap in Phase 1
 (fixed architecture, fixed seed, fixed sample, swap the encoder, report the delta),
 and it should be presented that way.
 
-**Check the model licence before publishing numbers.** Some GLiNER checkpoints are
-non-commercial; this repository is public and linked from a job application. If the
-licence is restrictive, substitute an Apache-2.0 checkpoint and say why in RESULTS.md.
+Licensing was checked before committing to this arm, since the repository is public:
+`urchade/gliner_multi-v2.1` and `urchade/gliner_large-v2.1` are both **apache-2.0**
+(verified against the Hugging Face model metadata API), and `nvidia/gliner-PII`, used
+for the existing row, is under the NVIDIA Open Model License, whose card states it is
+ready for commercial and non-commercial use. No arm here carries a non-commercial
+restriction.
+
+Run it in-process with `--local-model` rather than through the HTTP service. The
+service exists only because a local one happened to be running when the first result
+was produced; it is retained for reproducing that row and as a contract reference, but
+it is not a requirement of this phase. In-process keeps all four arms on equal
+operational footing — no arm needs a server.
 
 ## Step 2 — spaCy `en_core_web_trf` (supervised baseline)
 
