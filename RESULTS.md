@@ -415,10 +415,15 @@ annotated at the model card's recommended threshold of 0.3. Predictions were
 scored against MIND title and abstract `SurfaceForms`; labels, normalized entity
 names, and Wikidata IDs were not included in the metric.
 
-| Matching policy | Precision | Recall | F1 |
-|---|---:|---:|---:|
-| Exact character span | 0.4974 | 0.7282 | 0.5910 |
-| Any character overlap, one-to-one | 0.5665 | 0.8294 | 0.6732 |
+Scores are reported on two denominators. `full` counts every scored field; `restricted`
+counts only fields that carry at least one reference entity. The reasoning is below.
+
+| Matching policy | Denominator | Precision | Recall | F1 |
+|---|---|---:|---:|---:|
+| Exact character span | full | 0.4974 | 0.7282 | 0.5910 |
+| Exact character span | restricted | 0.5603 | 0.7282 | 0.6333 |
+| Any character overlap, one-to-one | full | 0.5665 | 0.8294 | 0.6732 |
+| Any character overlap, one-to-one | restricted | 0.6382 | 0.8294 | 0.7214 |
 
 GLiNER finds most MIND mentions but overpredicts relative to MIND's sparse entity
 annotations. It is accepted as the initial mention detector, with threshold and
@@ -444,11 +449,32 @@ achievable precision is zero regardless of model quality.
 The consequence for model selection is the part that matters: scored this way, the
 metric rewards *under-prediction*, because a model that abstains on unlinkable
 entities scores better than one that finds them. Comparing checkpoints on this
-denominator would rank them by how closely they mimic MIND's linker coverage. Any
-follow-up comparison should report the restricted denominator (fields with at least
-one reference entity) alongside the full one, and treat recall as the primary
-signal. The current run is retained as the baseline it is: one checkpoint, one
-threshold, one label set, uncalibrated.
+denominator would rank them by how closely they mimic MIND's linker coverage.
+
+**Measured effect.** 574 of the 5,107 predictions — 11.2% — fall on fields with no
+reference entity whatsoever, and are false positives by construction. Removing them
+moves exact precision from 0.4974 to 0.5603 (+6.29 points) and overlap precision from
+0.5665 to 0.6382 (+7.17). **Recall is unchanged at 0.7282 and 0.8294**, and that is
+structural rather than a coincidence: a field with no reference contributes nothing to
+either the match count or the reference count, so the restriction cannot move recall.
+It isolates precision exactly.
+
+Two conclusions follow, and both should be kept:
+
+- The bias is worth correcting. A 6-point precision shift is the same order as the
+  margin the ICD-10 study reports as its headline result, so it is not a rounding
+  detail, and a checkpoint comparison run on the full denominator alone could be
+  swung by it.
+- It does not rescue this checkpoint. At 0.5603 exact precision the PII model still
+  over-predicts substantially against MIND's annotations. The correct reading is that
+  the low precision is *partly* an artifact of the reference and *partly* a real
+  property of an off-distribution checkpoint, and the restricted figure separates the
+  two rather than excusing either.
+
+Recall is therefore the selection signal for the comparison planned in
+[PLAN_NER.md](PLAN_NER.md); precision is reported as a bounded-above diagnostic on
+both denominators. The current run is retained as the baseline it is: one checkpoint,
+one threshold, one label set, uncalibrated.
 
 Artifacts:
 

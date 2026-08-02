@@ -59,10 +59,58 @@ class ExtractEntitiesTests(unittest.TestCase):
             ]),
             "abstract_entities_gliner": "[]",
         }])
-        report = evaluate_annotations(frame)
+        report = evaluate_annotations(frame)["full"]
         self.assertEqual(report["exact_matches"], 0)
         self.assertEqual(report["overlap_matches"], 1)
         self.assertEqual(report["overlap"]["f1"], 1.0)
+
+
+class DenominatorTests(unittest.TestCase):
+    """MIND annotates linked entities only, so the precision denominator is contested.
+
+    One field carries a reference and is matched exactly; the second carries no
+    reference at all but still receives two predictions. Those two predictions are
+    unavoidable false positives under the full denominator.
+    """
+
+    def setUp(self):
+        self.report = evaluate_annotations(pd.DataFrame([{
+            "title_entities": json.dumps([
+                {"SurfaceForms": ["Toronto"], "OccurrenceOffsets": [0]}
+            ]),
+            "abstract_entities": "[]",
+            "title_entities_gliner": json.dumps([
+                {"start": 0, "end": 7, "text": "Toronto", "label": "location"}
+            ]),
+            "abstract_entities_gliner": json.dumps([
+                {"start": 0, "end": 3, "text": "Ada", "label": "person"},
+                {"start": 8, "end": 12, "text": "Acme", "label": "organization"},
+            ]),
+        }]))
+
+    def test_recall_is_invariant_to_the_restriction(self):
+        # Unreferenced fields add nothing to matches or to the reference count, so
+        # restricting the denominator cannot move recall. This is why recall is the
+        # selection signal and precision is only a diagnostic.
+        self.assertEqual(
+            self.report["full"]["exact"]["recall"],
+            self.report["restricted"]["exact"]["recall"],
+        )
+
+    def test_restriction_only_removes_unanswerable_false_positives(self):
+        self.assertEqual(self.report["full"]["predicted"], 3)
+        self.assertEqual(self.report["restricted"]["predicted"], 1)
+        self.assertEqual(self.report["full"]["exact"]["precision"], 1 / 3)
+        self.assertEqual(self.report["restricted"]["exact"]["precision"], 1.0)
+
+    def test_field_counts_expose_how_much_of_the_reference_is_missing(self):
+        self.assertEqual(self.report["fields"], 2)
+        self.assertEqual(self.report["fields_with_reference_entities"], 1)
+
+    def test_both_denominators_are_always_reported_together(self):
+        self.assertIn("full", self.report)
+        self.assertIn("restricted", self.report)
+        self.assertIn("recall", self.report["primary_metric"])
 
 
 class BackendTests(unittest.TestCase):

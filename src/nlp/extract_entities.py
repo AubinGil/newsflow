@@ -176,9 +176,32 @@ def scores(matches: int, predicted: int, reference: int) -> dict[str, float]:
     return {"precision": precision, "recall": recall, "f1": f1}
 
 
+def summarize(totals: dict) -> dict:
+    return {
+        **totals,
+        "exact": scores(totals["exact_matches"], totals["predicted"], totals["reference"]),
+        "overlap": scores(totals["overlap_matches"], totals["predicted"], totals["reference"]),
+    }
+
+
 def evaluate_annotations(articles: pd.DataFrame) -> dict:
-    totals = {"predicted": 0, "reference": 0, "exact_matches": 0, "overlap_matches": 0}
-    annotated_fields = 0
+    """Score mention detection on two denominators.
+
+    MIND annotates Wikidata-*linked* entities only, so a correctly detected mention
+    its linker could not resolve is absent from the reference and scores as a false
+    positive. Many fields carry no reference entity at all, yet predictions on them
+    still count against precision, where the achievable precision is zero.
+
+    `full` keeps that original denominator for continuity. `restricted` drops fields
+    with no reference entity. Recall is identical under both by construction — an
+    unreferenced field contributes nothing to either the matches or the reference
+    count — so the restriction isolates precision, which is why recall is the
+    trustworthy selection signal and precision is only a bounded-above diagnostic.
+    """
+    blank = lambda: {"predicted": 0, "reference": 0, "exact_matches": 0, "overlap_matches": 0}
+    full, restricted = blank(), blank()
+    fields = fields_with_references = 0
+
     for row in articles.itertuples(index=False):
         for source, output in (
             ("title_entities", "title_entities_gliner"),
@@ -186,20 +209,28 @@ def evaluate_annotations(articles: pd.DataFrame) -> dict:
         ):
             references = reference_spans(getattr(row, source))
             predictions = predicted_spans(json.loads(getattr(row, output)))
-            totals["predicted"] += len(predictions)
-            totals["reference"] += len(references)
-            totals["exact_matches"] += len(predictions & references)
-            totals["overlap_matches"] += overlap_matches(predictions, references)
-            annotated_fields += bool(references)
+            counts = {
+                "predicted": len(predictions),
+                "reference": len(references),
+                "exact_matches": len(predictions & references),
+                "overlap_matches": overlap_matches(predictions, references),
+            }
+            fields += 1
+            for key, value in counts.items():
+                full[key] += value
+            if references:
+                fields_with_references += 1
+                for key, value in counts.items():
+                    restricted[key] += value
+
     return {
         "scope": "mention detection; labels and Wikidata IDs are not evaluated",
         "articles": len(articles),
-        "fields_with_reference_entities": annotated_fields,
-        **totals,
-        "exact": scores(totals["exact_matches"], totals["predicted"], totals["reference"]),
-        "overlap": scores(
-            totals["overlap_matches"], totals["predicted"], totals["reference"]
-        ),
+        "fields": fields,
+        "fields_with_reference_entities": fields_with_references,
+        "primary_metric": "recall; precision is bounded above by MIND's linker coverage",
+        "full": summarize(full),
+        "restricted": summarize(restricted),
     }
 
 
@@ -275,6 +306,34 @@ def annotate_articles(
     return report
 
 
+def rescore(annotated_path: Path, report_path: Path) -> dict:
+    """Recompute the report from an existing annotation parquet, with no model call.
+
+    Scoring changes should not require re-running inference; the predictions are
+    already on disk. Provenance is carried forward from the previous report so a
+    re-scored run still records which checkpoint produced the annotations.
+    """
+    if not annotated_path.is_file():
+        raise FileNotFoundError(f"{annotated_path} does not exist")
+    previous = {}
+    if report_path.is_file():
+        previous = json.loads(report_path.read_text(encoding="utf-8"))
+    report = {
+        "backend": previous.get("backend", "unknown"),
+        "model": previous.get("model", "unknown"),
+        "threshold": previous.get("threshold"),
+        "labels": previous.get("labels", []),
+        "output": str(annotated_path),
+        "rescored_from_annotations": True,
+        "evaluation": evaluate_annotations(pd.read_parquet(annotated_path)),
+    }
+    if "service_url" in previous:
+        report["service_url"] = previous["service_url"]
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--articles", type=Path, default=ROOT / "data/processed/articles.parquet")
@@ -292,7 +351,15 @@ def main() -> None:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--checkpoint-every", type=int, default=250)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument(
+        "--rescore", action="store_true",
+        help="recompute the report from an existing --output parquet without calling a model",
+    )
     args = parser.parse_args()
+    if args.rescore:
+        report_path = args.report or args.output.with_suffix(".json")
+        print(json.dumps(rescore(args.output, report_path), indent=2))
+        return
     if not 0 <= args.threshold <= 1:
         parser.error("--threshold must be between 0 and 1")
     if args.checkpoint_every < 0:

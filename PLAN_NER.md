@@ -19,7 +19,16 @@ That is a convenience result, not a selection. This phase answers two things:
    recognizing strings you have already seen — which connects directly to the
    46.29% cold-start finding that is the headline result of Phase 1.
 
-## Step 0 — Fix the metric first (blocking)
+## Step 0 — Fix the metric first (blocking) — **DONE**
+
+Landed. Both denominators are reported, the existing run was re-scored from its
+annotation parquet without re-running inference (`--rescore`), and the measured
+effect is written up in RESULTS.md: +6.29 exact precision points, recall unchanged
+at 0.7282 by construction. The bias is real and worth correcting, but it does not
+rescue the PII checkpoint, which still over-predicts at 0.5603. Steps 1–4 below are
+now interpretable.
+
+Original reasoning, retained:
 
 Nothing else in this plan is interpretable until this lands. Comparing checkpoints
 on the current denominator ranks them by how closely they mimic MIND's entity

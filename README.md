@@ -106,17 +106,25 @@ GLiNER service, writes resumable Parquet checkpoints, and scores mention detecti
 against MIND's supplied surface forms. Labels, normalized entity names and Wikidata
 linking are all outside the reported score.
 
-| Checkpoint | Sample | Exact precision | Exact recall | Exact F1 | Overlap F1 |
-|---|---:|---:|---:|---:|---:|
-| `nvidia/gliner-PII` | 1,000 articles | 0.4974 | 0.7282 | 0.5910 | 0.6732 |
+| Checkpoint | Sample | Denominator | Exact P | Exact R | Exact F1 | Overlap F1 |
+|---|---:|---|---:|---:|---:|---:|
+| `nvidia/gliner-PII` | 1,000 articles | full | 0.4974 | 0.7282 | 0.5910 | 0.6732 |
+| `nvidia/gliner-PII` | 1,000 articles | restricted | 0.5603 | 0.7282 | 0.6333 | 0.7214 |
+
+Two denominators are reported because MIND annotates Wikidata-*linked* entities only:
+a correctly detected mention its linker could not resolve scores as a false positive,
+and 505 of the 2,000 scored fields carry no reference at all. `restricted` drops those
+fields. **Recall is identical under both by construction**, so the restriction isolates
+precision — which is why recall leads here and precision is a bounded-above diagnostic.
+Full reasoning and the measured effect are in RESULTS.md.
 
 The measured checkpoint is a **PII-specialized** GLiNER model reused with a
 twelve-label news schema, because it was the service already running locally.
 GLiNER is zero-shot over arbitrary labels, so this runs, but labels such as
-`work of art` and `sports team` are off-distribution for it, and the low precision
-should be read in that light. A general-purpose checkpoint is the obvious next
-comparison; see the caveat on the precision denominator in RESULTS.md before
-treating these as clean detection scores.
+`work of art` and `sports team` are off-distribution for it. Even on the restricted
+denominator it over-predicts, so this is a starting point rather than a selection;
+[PLAN_NER.md](PLAN_NER.md) plans the comparison against a general-purpose checkpoint,
+a supervised spaCy baseline and a train-only gazetteer.
 
 Run a checkpoint in-process — no service required:
 
