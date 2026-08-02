@@ -65,14 +65,22 @@ Eval (`src/eval/`) — BOTH protocols, explain the gap:
 
 **Exit:** yesterday's real news searchable + recommendable.
 
-## Phase 5 — Serving + demo UI
+## Phase 5 — Serving + demo UI — **partly done**
 
-- FastAPI: `/feed/{user}`, `/search?q=`, `/similar/{article}`, `/clusters/today`
-- Static HTML frontend (no build step): feed with "because you read X" explanations
-  (SASRec attention weights + shared entities), cluster view, search box
-- README written for a hiring manager skimming 90 seconds
+Built: `/api/feed`, `/api/search`, `/api/bootstrap`, `/api/health` and the static HTML
+frontend (no build step), with "because you read X" explanations taken from nearest
+history item rather than attention weights. Launch is one command, `Start Newsflow.bat`.
 
-**Exit:** one-command launch (`scripts\start_newsflow.bat`), demoable end to end.
+**FastAPI was dropped.** Nothing here needs async, validation, dependency injection or
+OpenAPI, and the standard library's `ThreadingHTTPServer` removes a dependency from a
+demo whose whole point is that a reviewer can run it. Recorded as a decision, not an
+omission — the same reasoning as the pure-stdlib edge agent elsewhere.
+
+Not built: `/similar/{article}`, `/clusters/today` and the cluster view, all of which
+depend on phase 3 duplicate detection. Entity-based explanations likewise wait on NER
+arm selection (PLAN_NER.md).
+
+**Exit:** met for the feed and search paths; cluster view outstanding.
 
 ---
 

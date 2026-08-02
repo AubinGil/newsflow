@@ -18,9 +18,10 @@ retrieval, ranking and evaluation half:
 | Encoder comparison (BGE vs Nemotron) | Built, benchmarked |
 | Cross-encoder reranking | Built, four configurations, three rejected |
 | GLiNER mention detection | Built, evaluated on 1,000 MIND articles |
+| Local demo server and UI | Built, serves the trained checkpoint (see below) |
 | Duplicate detection | **Not built** (PLAN phase 3) |
 | Live RSS ingestion | **Not built** (PLAN phase 4) |
-| FastAPI serving and demo UI | **Not built** (PLAN phase 5) |
+| Cluster view, `/similar` endpoint | **Not built** (PLAN phase 5) |
 
 [RESULTS.md](RESULTS.md) is the complete experimental record, including the
 negative results.
@@ -32,6 +33,31 @@ and trained weights are gitignored: MIND is redistributed under Microsoft's term
 fetch it with `src/data/download_mind.py` rather than cloning it. The JSON files under
 `runs/` are committed so every number quoted in RESULTS.md can be checked against the
 run that produced it. `HF_TOKEN` is read from the environment and never committed.
+
+## Local demo
+
+![The Newsflow feed: a lead story with its explanation, the reader's recent history, and
+how the edition was scored](docs/screenshots/feed.jpg)
+
+`Start Newsflow.bat` (or `.\scripts\newsflow.ps1`) loads the trained checkpoint and the
+prepared catalog, then opens `http://127.0.0.1:8080`. It needs the setup and data
+pipeline below to have run first. [DEMO.md](DEMO.md) covers the launcher options.
+
+The feed is the measured system: the same content dual tower fused with the 24-hour
+popularity prior at the frozen 0.10 weight, with each story traced back to the item in
+that reader's history it sits closest to. The five reading profiles are mined from real
+MIND dev users — one distinct user per profile, and only where that user's clicks are
+dominated by the profile's categories.
+
+Two things it is **not**. The server is a **standard-library `ThreadingHTTPServer`**,
+not FastAPI or any framework — one process, CPU, localhost, no auth and no persistence.
+And the **search box is a plain lexical scan** written for the demo, not the FAISS and
+Nemotron retrieval path that RESULTS.md measures; do not read search quality as a
+retrieval result. The signal number beside each story ranks it against the others in
+that edition and is not a probability.
+
+![Recommended stories in a three-column grid, each carrying its own signal number and the
+history item it was matched to](docs/screenshots/stories.jpg)
 
 ## Setup
 
