@@ -47,6 +47,8 @@ Eval (`src/eval/`) — BOTH protocols, explain the gap:
 
 ## Phase 3 — Document understanding: NER + duplicate detection
 
+- NER: first pass shipped (GLiNER mention detection). Checkpoint comparison and the
+  metric fix are planned in detail in **[PLAN_NER.md](PLAN_NER.md)**
 - NER: spaCy trf or GLiNER; score against MIND's own Wikidata annotations (free labels)
 - Near-dup detection: MinHash-LSH candidates (datasketch) → embedding-cosine confirm →
   story clusters ("same event, 12 outlets")

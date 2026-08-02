@@ -1,0 +1,164 @@
+# Phase 3a — NER checkpoint comparison
+
+Detail plan for the NER half of [PLAN.md](PLAN.md) Phase 3. Duplicate detection is
+tracked separately and is not in scope here.
+
+## The question
+
+The current NER row in [RESULTS.md](RESULTS.md) uses `nvidia/gliner-PII` — a
+PII-specialized checkpoint reused with a twelve-label news schema because it was the
+service already running locally. It reports exact P 0.4974 / R 0.7282 / F1 0.5910 on
+1,000 MIND articles.
+
+That is a convenience result, not a selection. This phase answers two things:
+
+1. **Which mention detector should Newsflow use** — and how much of the current
+   number is the wrong checkpoint versus a hard task?
+2. **How much of news NER is memorization?** MIND ships gold surface forms. A
+   gazetteer built from the training catalog alone measures how far you get by
+   recognizing strings you have already seen — which connects directly to the
+   46.29% cold-start finding that is the headline result of Phase 1.
+
+## Step 0 — Fix the metric first (blocking)
+
+Nothing else in this plan is interpretable until this lands. Comparing checkpoints
+on the current denominator ranks them by how closely they mimic MIND's entity
+linker, not by detection quality.
+
+Two known biases, both documented in RESULTS.md:
+
+- MIND annotates **Wikidata-linked** entities only. A correctly detected mention its
+  linker could not resolve scores as a false positive, so precision is bounded above
+  by linker coverage.
+- Only 1,495 of the 2,000 scored title/abstract fields carry any reference entity,
+  yet predictions on the other 505 still count against precision. Achievable
+  precision on those fields is zero regardless of model.
+
+Net effect: the metric **rewards under-prediction**. A model that abstains on
+unlinkable entities outscores one that finds them.
+
+Change in `src/nlp/extract_entities.py::evaluate_annotations`:
+
+- Report scores on **two denominators** — `full` (all fields, current behaviour,
+  retained for continuity) and `restricted` (fields with at least one reference
+  entity). Never report one without the other.
+- Treat **recall as the primary selection signal**; precision is reported as a
+  bounded-above diagnostic, labelled as such.
+- Keep the existing exact and overlap policies unchanged so old runs stay comparable.
+
+Extend `tests/test_extract_entities.py` with a fixture where one field has zero
+reference entities, asserting the two denominators diverge in the expected direction.
+
+**Exit:** re-scored `runs/gliner-ner-1000.json` under both denominators, RESULTS.md
+table updated, prior number preserved and explained rather than overwritten.
+
+## Step 1 — `urchade/gliner_multi-v2.1` (in-distribution zero-shot)
+
+Same harness, same 1,000 articles ordered by `item_id`, same twelve labels, same
+0.3 threshold. Only the checkpoint changes — served through
+`src/nlp/gliner_service.py --model urchade/gliner_multi-v2.1`.
+
+This is the same experimental shape as the BGE → Nemotron encoder swap in Phase 1
+(fixed architecture, fixed seed, fixed sample, swap the encoder, report the delta),
+and it should be presented that way.
+
+**Check the model licence before publishing numbers.** Some GLiNER checkpoints are
+non-commercial; this repository is public and linked from a job application. If the
+licence is restrictive, substitute an Apache-2.0 checkpoint and say why in RESULTS.md.
+
+## Step 2 — spaCy `en_core_web_trf` (supervised baseline)
+
+Already stubbed in `requirements.txt`. Needs `spacy` + `spacy-transformers`, runs on
+CPU, deterministic, no service.
+
+**No label mapping is required.** `evaluate_annotations` scores mention detection
+only — labels and Wikidata IDs are explicitly out of scope — so spaCy's OntoNotes
+inventory can be consumed as-is by taking every entity span it emits. This keeps the
+comparison clean and avoids a hand-built type mapping that would itself need
+defending.
+
+Write `src/nlp/extract_entities_spacy.py` emitting the **same parquet schema** as the
+GLiNER path (`title_entities_spacy`, `abstract_entities_spacy`) so a single scorer
+serves all arms.
+
+Worth stating plainly: this repository's recurring result is that the cheap baseline
+is competitive — TF-IDF against fine-tuned transformers, FAISS exact against HNSW. A
+supervised 2019-era pipeline beating zero-shot GLiNER would be a genuine finding, not
+a filler row, and it should be reported as prominently as the reverse would be.
+
+## Step 3 — Train-only gazetteer (the memorization probe)
+
+The most interesting arm for this repository specifically.
+
+- Build a surface-form gazetteer from `title_entities` / `abstract_entities` of
+  articles where `in_train_catalog` is true. **Train catalog only** — building it
+  from the union catalog leaks the evaluation answers and invalidates the arm.
+- Match with longest-first, non-overlapping Aho-Corasick (`pyahocorasick`, or a trie
+  if the dependency is unwanted). Case-sensitive first; case-insensitive as a variant.
+- Score through the same harness.
+
+**Report it split by cold-start status**: articles in the train catalog versus
+dev-only articles. The expected result is that gazetteer recall degrades sharply on
+dev-only articles while the neural arms hold up. If that holds, it ties entity
+extraction to item churn and makes the Phase 1 cold-start finding a property of the
+whole pipeline rather than one model. If it does *not* hold — if the gazetteer stays
+strong on unseen articles — that is the more interesting result, because it says news
+entities recur even when articles do not. Report whichever occurs.
+
+## Step 4 — Typed regex pass (separate table, not an NER arm)
+
+Regex will not find people, organizations or locations; an entity-detection arm built
+on it would post recall near zero and prove nothing. Scope it to what regex genuinely
+owns and is dense in news text:
+
+- money, percentages, dates and times
+- sports scores (`49-27`)
+- URLs
+- **stock tickers** (`\$[A-Z]{1,5}\b` plus a company→ticker map) — on-domain for the
+  News/Books/**Stocks** target and the one type where regex plus a gazetteer beats a
+  neural detector
+
+**Do not score this against MIND spans.** MIND's reference is Wikidata-linked
+entities; money, percentages and dates largely are not in it, so scoring regex on
+that denominator would report failure where there is none. Report typed coverage
+counts on the 1,000-article sample plus manual precision on a 100-span audit, in its
+own table, explicitly not comparable to the arms above.
+
+## Deliverable
+
+One table in RESULTS.md, four rows, both denominators, recall leading:
+
+| Arm | Restricted R | Restricted P | Full R | Full P | Notes |
+|---|---|---|---|---|---|
+| `nvidia/gliner-PII` (current) | | | 0.7282 | 0.4974 | off-distribution checkpoint |
+| `urchade/gliner_multi-v2.1` | | | | | in-distribution zero-shot |
+| spaCy `en_core_web_trf` | | | | | supervised, no service |
+| train-only gazetteer | | | | | split by cold-start status |
+
+Plus the typed-regex coverage table, and a written finding. Selected arm becomes the
+Newsflow mention detector; the rest stay in RESULTS.md as the rejected configurations,
+matching how the four reranking configurations were reported.
+
+## Non-goals and honest ceilings
+
+- **No entity linking.** No Wikidata resolution, no normalization to canonical names.
+  Mention detection only, as now.
+- **No fine-tuning.** Every arm is zero-shot, supervised-off-the-shelf, or lexical.
+  Do not let a future write-up imply a trained NER model.
+- **One sample, one threshold.** 1,000 articles ordered by `item_id`, threshold 0.3
+  unchanged from the current run. Threshold and label-set calibration stay deferred to
+  a separate calibration sample — do not tune on the comparison sample and then report
+  the comparison.
+- **Single dataset.** MIND is one publisher ecosystem (MSN). Nothing here generalizes
+  to other news distributions and should not be claimed to.
+
+## What would abandon or change this plan
+
+- If Step 0 shows the restricted denominator barely moves the numbers, the whole
+  bias argument is weaker than stated and RESULTS.md should say so rather than
+  quietly keeping the caveat.
+- If two arms land within noise of each other, report the tie and pick on cost
+  (spaCy and the gazetteer need no GPU service) rather than manufacturing a winner.
+- If MIND's annotation sparsity turns out to be severe enough that no arm separates,
+  the honest outcome is that MIND's entity labels are unfit for detector selection —
+  which is a publishable negative result and should be written up as one, not hidden.
