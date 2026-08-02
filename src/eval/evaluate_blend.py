@@ -46,6 +46,54 @@ def popularity(vocab: dict[str, int], window_hours: float) -> np.ndarray:
     return result
 
 
+def first_seen(vocab: dict[str, int]) -> tuple[dict[int, datetime], datetime]:
+    """Earliest impression timestamp per article, over displayed items, not clicks.
+
+    MIND ships no publication timestamp, so first appearance in the behaviour log is
+    the closest available proxy. What matters for live ingestion is that this needs
+    only a *timestamp* and not a click: an RSS item supplies one directly in its
+    pubDate, whereas it cannot supply a click count.
+    """
+    earliest: dict[int, datetime] = {}
+    latest = None
+    with behavior_path("train").open(encoding="utf-8") as source:
+        for line in source:
+            _, _, stamp, _, impressions = line.rstrip("\r\n").split("\t")
+            timestamp = datetime.strptime(stamp, TIME_FORMAT)
+            latest = timestamp if latest is None else max(latest, timestamp)
+            for value in impressions.split():
+                article_id, _, _ = value.rpartition("-")
+                item = vocab.get(article_id)
+                if item is not None and (item not in earliest or timestamp < earliest[item]):
+                    earliest[item] = timestamp
+    return earliest, latest
+
+
+def freshness_scores(
+    earliest: dict[int, datetime], latest: datetime, size: int, window_hours: float
+) -> np.ndarray:
+    """Shape first-seen timestamps into a prior with `popularity`'s exact structure.
+
+    `popularity` is log1p(clicks inside the trailing window), zero outside it, then
+    standardized. This is log1p(hours of window remaining), zero outside it, then
+    standardized the same way. Same support, same log shape, same normalization — so
+    the comparison isolates click count against age rather than the shaping.
+    """
+    result = np.zeros(size, dtype=np.float32)
+    for item, timestamp in earliest.items():
+        age_hours = (latest - timestamp).total_seconds() / 3600
+        result[item] = np.log1p(max(0.0, window_hours - age_hours))
+    return (result - result.mean()) / max(result.std(), 1e-8)
+
+
+def recency(vocab: dict[str, int], window_hours: float) -> np.ndarray:
+    earliest, latest = first_seen(vocab)
+    return freshness_scores(earliest, latest, len(vocab) + 1, window_hours)
+
+
+PRIORS = {"popularity": popularity, "recency": recency}
+
+
 def row_standardize(values: torch.Tensor) -> torch.Tensor:
     finite = torch.isfinite(values)
     safe = torch.where(finite, values, 0)
@@ -62,6 +110,8 @@ def main() -> None:
     parser.add_argument("--alphas", type=float, nargs="+",
                         default=[0, .05, .1, .2, .3, .5, .7, 1])
     parser.add_argument("--window-hours", type=float, default=24)
+    parser.add_argument("--prior", choices=sorted(PRIORS), default="popularity",
+                        help="late-fusion signal blended with the neural score")
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--limit", type=int)
@@ -84,7 +134,7 @@ def main() -> None:
         rows = rows[:boundary]
     elif args.partition == "test":
         rows = rows[boundary:]
-    pop_np = popularity(vocab, args.window_hours)
+    pop_np = PRIORS[args.prior](vocab, args.window_hours)
     pop = torch.from_numpy(pop_np).to(device)
     item_count = len(pop_np)
     item_ids = torch.arange(item_count, device=device)
@@ -147,7 +197,7 @@ def main() -> None:
     results = []
     for alpha in args.alphas:
         results.append({
-            "alpha_popularity": alpha,
+            "alpha": alpha,
             "impression_ranking": {
                 key: value / len(rows)
                 for key, value in totals[alpha]["impression"].items()
@@ -160,10 +210,11 @@ def main() -> None:
     result = {
         "checkpoint": str(args.checkpoint),
         "checkpoint_epoch": checkpoint["epoch"],
+        "prior": args.prior,
         "window_hours": args.window_hours,
         "impressions": len(rows),
         "partition": args.partition,
-        "score": "(1-alpha)*standardized_neural + alpha*standardized_log_popularity",
+        "score": f"(1-alpha)*standardized_neural + alpha*standardized_log_{args.prior}",
         "results": results,
     }
     output = args.output or args.checkpoint.parent / "evaluation-blend.json"

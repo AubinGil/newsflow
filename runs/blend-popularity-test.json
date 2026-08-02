@@ -1,0 +1,37 @@
+{
+  "checkpoint": "runs\\content-nemotron3-hard-20260731\\best.pt",
+  "checkpoint_epoch": 4,
+  "prior": "popularity",
+  "window_hours": 24,
+  "impressions": 58522,
+  "partition": "test",
+  "score": "(1-alpha)*standardized_neural + alpha*standardized_log_popularity",
+  "results": [
+    {
+      "alpha": 0.0,
+      "impression_ranking": {
+        "auc": 0.6407604786094672,
+        "mrr": 0.29924453046303323,
+        "ndcg@5": 0.32801865062225,
+        "ndcg@10": 0.39095799960283556
+      },
+      "full_catalog": {
+        "recall@10": 0.0018716133343965608,
+        "ndcg@10": 0.0008579744604807219
+      }
+    },
+    {
+      "alpha": 0.1,
+      "impression_ranking": {
+        "auc": 0.6415117003871001,
+        "mrr": 0.2989590035369043,
+        "ndcg@5": 0.32740743936173855,
+        "ndcg@10": 0.3900476597895342
+      },
+      "full_catalog": {
+        "recall@10": 0.019896668254284287,
+        "ndcg@10": 0.008906749421401162
+      }
+    }
+  ]
+}

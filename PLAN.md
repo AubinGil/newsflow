@@ -56,12 +56,39 @@ Eval (`src/eval/`) — BOTH protocols, explain the gap:
 
 **Exit:** cluster spot-check notebook + dedup-aware rec lists.
 
-## Phase 4 — Live ingestion
+## Phase 4 — Live ingestion — **gated, gate passed; not built**
 
 - ~10 RSS feeds (CBC, Reuters, AP, BBC…) → feedparser + trafilatura extraction
 - New articles: embed → NER → dedup-assign → instantly recommendable via B2 (no retrain)
 - Windows scheduled task every 30 min
 - Stretch (Books nod): PDF/OCR ingestion path into the same pipeline
+
+**The ranking gate, answered before writing any ingestion code.** "Instantly
+recommendable, no retrain" was only half true. The content tower does score unseen
+article text without retraining, but the 24-hour prior that supplies most of this
+system's retrieval quality counts *clicks* out of MIND's behaviour log, and a live
+article has none. A recency prior — same shape, same normalization, keyed on first
+appearance instead of click count — was measured against it on the held-out test
+partition: **Recall@10 0.03669 vs 0.01990, nDCG@10 0.01790 vs 0.00891**, for a 0.2%
+cost in impression AUC. The signal live news can supply is the better of the two, so
+ingestion is unblocked. Full protocol and caveats in RESULTS.md.
+
+Remaining work before this phase can run, none of it started:
+
+- `src/ingest/` is still a one-line stub; `feedparser` and `trafilatura` are commented
+  out in `requirements.txt`.
+- Item identity: `item_vocab.json` is the frozen boundary and the FAISS flat index maps
+  row `r` → item `r + 1`. Live articles need IDs outside that vocabulary and an index
+  append or rebuild.
+- Encoder availability: the selected Nemotron encoder needs the local embed service on
+  `:8093`. BGE runs in-process but is not the selected encoder.
+- Serving: `src/serve/app.py:296` hardcodes `0.9 * neural + 0.1 * popularity`. A live
+  path wants `0.8 * neural + 0.2 * recency`.
+- Nothing ingested can be scored against ground truth, so Phase 4 cannot be *measured*
+  the way every other phase here is. The gate above is the substitute, and it is the
+  reason it was run first.
+- Terms of use: full-text extraction from wire services is a licensing question, not
+  just a technical one. RSS summaries are the safer default for a public repository.
 
 **Exit:** yesterday's real news searchable + recommendable.
 

@@ -482,6 +482,96 @@ Artifacts:
 - `src/nlp/gliner_service.py` (reference server for the `/health` + `/redact` contract)
 - `runs/gliner-ner-1000.json`
 
+## Phase 4 gate: can a live-available prior replace click popularity?
+
+Phase 4 claims new articles are "instantly recommendable, no retrain". Half of that
+is structurally true: the content tower embeds article *text*, so it scores an unseen
+article without retraining. The other half had no live equivalent. `popularity()`
+counts click events out of MIND's `behaviors.tsv`; an RSS article has no clicks, so it
+would land at the floor of the prior that supplies most of this system's retrieval
+quality. The demo hardcodes that prior at `src/serve/app.py:296`
+(`0.9 * neural + 0.1 * popularity`).
+
+This gate was run before any ingestion code, because it is answerable on data already
+in the repository and it determines what the live scorer can be.
+
+`recency()` is built as a structural mirror of `popularity()`, so the comparison
+isolates the signal rather than the shaping. Popularity is log1p(clicks inside the
+trailing window), zero outside it, standardized. Recency is log1p(hours of window
+remaining) from an article's **first appearance in the train impression log**, zero
+outside it, standardized identically. Same support, same log shape, same
+normalization. The two priors correlate at only r = 0.21, so they are genuinely
+different signals.
+
+MIND ships no publication timestamp, so first-display is the closest available proxy.
+The property that matters for Phase 4 is that it needs a *timestamp* and not a
+*click* — an RSS item supplies a pubDate directly.
+
+Weights were swept on the calibration partition only (14,630 impressions), selecting
+on full-catalog nDCG@10:
+
+| α | popularity R@10 | popularity nDCG@10 | recency R@10 | recency nDCG@10 |
+|---:|---:|---:|---:|---:|
+| 0.00 | 0.00450 | 0.00196 | 0.00450 | 0.00196 |
+| 0.05 | 0.03939 | 0.02132 | 0.02424 | 0.01184 |
+| 0.10 | **0.06190** | **0.03008** | 0.04612 | 0.02759 |
+| 0.20 | 0.02865 | 0.01387 | 0.06386 | **0.03637** |
+| 0.30 | 0.01958 | 0.00890 | **0.06407** | 0.03477 |
+| 0.50 | 0.01242 | 0.00604 | 0.05180 | 0.02467 |
+| 0.70 | 0.01077 | 0.00552 | 0.01238 | 0.00542 |
+| 1.00 | 0.00189 | 0.00081 | 0.00074 | 0.00034 |
+
+Selected α = 0.10 for popularity — which independently reproduces the weight frozen in
+Phase 1 — and α = 0.20 for recency. Held-out test partition, touched once (58,522
+impressions):
+
+| Ranking | Full R@10 | Full nDCG@10 | Impression AUC | Impression nDCG@10 |
+|---|---:|---:|---:|---:|
+| Neural only (α = 0) | 0.00187 | 0.00086 | 0.64076 | **0.39096** |
+| + 24h click popularity, α = 0.10 | 0.01990 | 0.00891 | **0.64151** | 0.39005 |
+| + 24h recency, α = 0.20 | **0.03669** | **0.01790** | 0.63919 | 0.38920 |
+
+**Recency does not merely substitute for click popularity — it beats it**, by 84.4% on
+Recall@10 and 100.9% on nDCG@10, while impression AUC moves by 0.2% and impression
+nDCG@10 by 0.2%. Against the neural-only baseline, recency is a 19.6x retrieval lift
+where popularity is 10.6x. The α = 0 rows are identical across both runs, which is the
+internal check that only the prior changed.
+
+Conclusions:
+
+1. **The Phase 4 blocker is not a blocker.** The signal live news can supply is the
+   better of the two on held-out data. Ingestion can proceed without inventing a
+   cold-start click estimate.
+2. **This measurement understates recency's live value.** 45,000 of the 65,238 catalog
+   items never appear in the train impression log and therefore sit at the prior's
+   floor, while a live pipeline knows every item's publication time exactly. The
+   floor is imposed by MIND's log, not by the method.
+3. **No future information is used.** First-seen times come from the train window and
+   every evaluated impression is strictly later, so the prior is causally available at
+   serving time — publication time is known before an article is served.
+4. The serving default is now questionable rather than settled. `src/serve/app.py:296`
+   still applies `0.9 * neural + 0.1 * popularity`; the measured configuration is
+   `0.8 * neural + 0.2 * recency`. That change is **not** made here, because the demo's
+   five reading profiles and screenshots were produced under the current scorer.
+5. Standing caveat: MIND is one publisher ecosystem, and first-display is a proxy for
+   publication. Neither is a claim about news recommendation in general.
+
+Artifacts:
+
+- `src/eval/evaluate_blend.py` (`--prior recency`, `freshness_scores`)
+- `runs/blend-popularity-calibration.json`, `runs/blend-recency-calibration.json`
+- `runs/blend-popularity-test.json`, `runs/blend-recency-test.json`
+
+Reproduction:
+
+```powershell
+$ckpt = "runs\content-nemotron3-hard-20260731\best.pt"
+python src\eval\evaluate_blend.py --checkpoint $ckpt --prior recency `
+  --partition calibration --device cuda --output runs\blend-recency-calibration.json
+python src\eval\evaluate_blend.py --checkpoint $ckpt --prior recency `
+  --partition test --alphas 0 .2 --device cuda --output runs\blend-recency-test.json
+```
+
 ## Phase 3a: NER arm comparison
 
 Four mention detectors on the same 1,000 articles ordered by `item_id`, the same

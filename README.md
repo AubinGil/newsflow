@@ -20,6 +20,7 @@ retrieval, ranking and evaluation half:
 | Mention detection (NER) | Built, four arms compared on 1,000 MIND articles |
 | Local demo server and UI | Built, serves the trained checkpoint (see below) |
 | Duplicate detection | **Not built** (PLAN phase 3) |
+| Recency vs click-popularity prior | Built, measured (the Phase 4 ranking gate) |
 | Live RSS ingestion | **Not built** (PLAN phase 4) |
 | Cluster view, `/similar` endpoint | **Not built** (PLAN phase 5) |
 
