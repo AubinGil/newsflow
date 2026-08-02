@@ -36,9 +36,41 @@ run that produced it. `HF_TOKEN` is read from the environment and never committe
 ## Setup
 
 ```powershell
-.\scripts\setup.ps1          # create .venv, install deps
-.\.venv\Scripts\python src\data\download_mind.py   # fetch MIND-small (~120 MB)
+.\scripts\setup.ps1                                 # create .venv, install deps
+.\.venv\Scripts\python src\data\download_mind.py    # fetch MIND-small (~120 MB)
 ```
+
+MIND is gated on Hugging Face. Accept its terms, create a read token, and set
+`$env:HF_TOKEN` before downloading; `download_mind.py` says so if it hits a 403.
+
+## Data pipeline
+
+Everything below assumes these three steps have run in order. `prepare.py` is the
+frozen boundary: it fixes the catalog, the 1-based item vocabulary and the
+chronological click sequences that every later phase reads.
+
+```powershell
+python src\data\prepare.py                  # -> data\processed\*.parquet, item_vocab.json, stats.json
+python src\data\embed_articles.py           # -> article_embs.npz          (BGE, local encoder)
+python src\data\embed_articles_nemotron.py  # -> article_embs_nemotron3.npz (needs the embed service)
+```
+
+`embed_articles.py` runs `BAAI/bge-small-en-v1.5` in-process and needs no service.
+`embed_articles_nemotron.py` posts to a local Nemotron embedding service on
+`127.0.0.1:8093`; the encoder comparison in RESULTS.md is the difference between
+these two files. `mine_reranker_candidates.py` produces the reranker training
+candidates and requires a trained retrieval checkpoint, so it belongs after Phase 1.
+
+## Tests
+
+```powershell
+.\.venv\Scripts\python -m pytest tests -q
+```
+
+The suite covers the two pure components: MIND preparation (`test_prepare.py`,
+a golden fixture asserting history de-duplication, timestamp tie-breaking and
+cold-start counting) and NER span scoring (`test_extract_entities.py`). Both run
+offline in under a second and need neither the dataset nor a model service.
 
 ## Phase 1 results
 
@@ -69,19 +101,35 @@ python src\eval\evaluate_blend.py --checkpoint runs\<run>\best.pt --alphas .1
 
 ## NER results
 
-Newsflow reuses a loopback `nvidia/gliner-PII` service with a news-specific label
-set. `src/nlp/extract_entities.py` annotates title and abstract spans, writes resumable
-Parquet checkpoints, and evaluates mention detection against MIND's supplied surface
-forms. Wikidata linking is explicitly outside the reported score.
+`src/nlp/extract_entities.py` annotates title and abstract spans over an HTTP
+GLiNER service, writes resumable Parquet checkpoints, and scores mention detection
+against MIND's supplied surface forms. Labels, normalized entity names and Wikidata
+linking are all outside the reported score.
 
-| Sample | Exact precision | Exact recall | Exact F1 | Overlap F1 |
-|---:|---:|---:|---:|---:|
-| 1,000 articles | 0.4974 | 0.7282 | 0.5910 | 0.6732 |
+| Checkpoint | Sample | Exact precision | Exact recall | Exact F1 | Overlap F1 |
+|---|---:|---:|---:|---:|---:|
+| `nvidia/gliner-PII` | 1,000 articles | 0.4974 | 0.7282 | 0.5910 | 0.6732 |
+
+The measured checkpoint is a **PII-specialized** GLiNER model reused with a
+twelve-label news schema, because it was the service already running locally.
+GLiNER is zero-shot over arbitrary labels, so this runs, but labels such as
+`work of art` and `sports team` are off-distribution for it, and the low precision
+should be read in that light. A general-purpose checkpoint is the obvious next
+comparison; see the caveat on the precision denominator in RESULTS.md before
+treating these as clean detection scores.
 
 ```powershell
-# Start a compatible GLiNER service on 127.0.0.1:8071, then:
+# Terminal 1 - reference service implementing the /health + /redact contract
+pip install gliner
+python src\nlp\gliner_service.py --model urchade/gliner_multi-v2.1 --port 8071
+
+# Terminal 2
 python src\nlp\extract_entities.py --limit 1000 `
+  --output data\processed\articles_ner_1000.parquet `
   --report runs\gliner-ner-1000.json
 ```
 
+`src/nlp/gliner_service.py` is a standard-library reimplementation of the wire
+contract, provided so the run is reproducible without the original local service.
+Pointing it at a different `--model` changes the numbers.
 

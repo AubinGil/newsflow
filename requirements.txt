@@ -1,4 +1,7 @@
-﻿# Phase 1
+﻿# Tests
+pytest
+
+# Phase 1
 torch
 numpy
 pandas

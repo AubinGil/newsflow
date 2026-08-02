@@ -425,7 +425,33 @@ annotations. It is accepted as the initial mention detector, with threshold and
 label calibration deferred to a separate calibration sample. The component does
 not claim entity linking.
 
+### The precision figure is a lower bound, not an error rate
+
+Two properties of the reference make precision here weaker evidence than recall,
+and both must be stated before this number is compared against another model.
+
+First, **MIND annotates linked entities, not all entities.** Its `title_entities`
+and `abstract_entities` come from an entity linker and carry a `WikidataId`. A
+correctly detected mention that the linker could not resolve to Wikidata is absent
+from the reference, so it scores as a false positive rather than being out of
+scope. Precision is therefore bounded above by the linker's coverage.
+
+Second, **the denominator includes fields with no reference at all.** Only 1,495 of
+the 2,000 scored title and abstract fields carry any reference entity, yet
+predictions on the other 505 still count against precision. On those fields the
+achievable precision is zero regardless of model quality.
+
+The consequence for model selection is the part that matters: scored this way, the
+metric rewards *under-prediction*, because a model that abstains on unlinkable
+entities scores better than one that finds them. Comparing checkpoints on this
+denominator would rank them by how closely they mimic MIND's linker coverage. Any
+follow-up comparison should report the restricted denominator (fields with at least
+one reference entity) alongside the full one, and treat recall as the primary
+signal. The current run is retained as the baseline it is: one checkpoint, one
+threshold, one label set, uncalibrated.
+
 Artifacts:
 
 - `src/nlp/extract_entities.py`
+- `src/nlp/gliner_service.py` (reference server for the `/health` + `/redact` contract)
 - `runs/gliner-ner-1000.json`
