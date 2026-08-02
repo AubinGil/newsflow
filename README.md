@@ -1,14 +1,36 @@
 ﻿# Newsflow
 
-End-to-end news understanding + personalization engine: ingestion â†’ NER â†’ duplicate
-detection â†’ semantic search â†’ sequential recommendation â†’ serving.
+A news personalization engine built on the [MIND dataset](https://msnews.github.io/)
+(Microsoft News Dataset), with a from-scratch PyTorch SASRec comparing content-based
+sequential recommendation against a popularity baseline under news-scale item churn.
 
-Built on the [MIND dataset](https://msnews.github.io/) (Microsoft News Dataset) with a
-from-scratch PyTorch SASRec, comparing ID-based vs content-based sequential
-recommendation under news-scale item churn.
+## Status
 
-See [PLAN.md](PLAN.md) for the full phase plan and [RESULTS.md](RESULTS.md) for the
-complete experimental record.
+The target pipeline in [PLAN.md](PLAN.md) runs ingestion → NER → duplicate detection →
+search → recommendation → serving. What is **built and measured** so far is the
+retrieval, ranking and evaluation half:
+
+| Area | Status |
+|---|---|
+| Sequential recommendation (SASRec two-tower) | Built, evaluated |
+| Negative sampling and popularity fusion | Built, evaluated |
+| FAISS vector index (exact vs HNSW) | Built, benchmarked |
+| Encoder comparison (BGE vs Nemotron) | Built, benchmarked |
+| Cross-encoder reranking | Built, four configurations, three rejected |
+| NER, duplicate detection | **Not built** (PLAN phase 3) |
+| Live RSS ingestion | **Not built** (PLAN phase 4) |
+| FastAPI serving and demo UI | **Not built** (PLAN phase 5) |
+
+[RESULTS.md](RESULTS.md) is the complete experimental record, including the
+negative results.
+
+## Repository contents
+
+Source and metric reports only. The MIND dataset, derived embeddings, FAISS indexes
+and trained weights are gitignored: MIND is redistributed under Microsoft's terms, so
+fetch it with `src/data/download_mind.py` rather than cloning it. The JSON files under
+`runs/` are committed so every number quoted in RESULTS.md can be checked against the
+run that produced it. `HF_TOKEN` is read from the environment and never committed.
 
 ## Setup
 
