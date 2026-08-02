@@ -1,0 +1,29 @@
+﻿# Phase 1
+torch
+numpy
+pandas
+pyarrow
+tqdm
+requests
+sentence-transformers
+datasets
+accelerate
+
+# Phase 2 (uncomment when starting)
+faiss-cpu
+
+# Phase 3
+# datasketch
+# spacy
+# gliner
+
+# Phase 4
+# feedparser
+# trafilatura
+
+# Phase 5
+# fastapi
+# uvicorn
+
+
+
