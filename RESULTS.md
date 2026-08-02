@@ -121,12 +121,12 @@ python src\eval\evaluate_blend.py `
 python src\eval\baseline.py --window-hours 24 --partition test
 ```
 
-## Next comparison
+## Model selection decision
 
-Use the frozen data preparation, impression-hard objective, chronological
-partition, metrics, and 10% popularity policy when comparing the custom model
-with NVIDIA Merlin Models and Transformers4Rec. Triton serving remains deferred
-until model selection is complete.
+The custom PyTorch SASRec remains the selected recommender. Legacy Merlin Models
+and Transformers4Rec comparisons are closed as unnecessary: they would not change
+the product decision and their dependency constraints make the comparison less
+representative than the maintained PyTorch baseline.
 
 
 ## Phase 2: FAISS vector-index benchmark
@@ -164,10 +164,8 @@ Blackwell support, while the custom baseline uses PyTorch 2.13 + CUDA 13.0.
 
 Docker and NVIDIA GPU passthrough were verified successfully. Merlin Models is therefore
 classified as **framework reviewed, runtime benchmark not comparable** rather than being
-run on CPU and presented beside a GPU result. Transformers4Rec is the next executable
-comparison because it exposes a PyTorch sequential API, but v23.12 pins
-`transformers[torch]>=4.12,<4.31`; it will be isolated in a container and reported as a
-legacy-framework comparison.
+run on CPU and presented beside a GPU result. No further legacy-framework benchmark is
+planned; the custom PyTorch SASRec is retained.
 
 ## Phase 3: cross-encoder reranking experiment
 
@@ -408,3 +406,26 @@ Artifacts:
 - `runs/nemotron-rerank-top20-selected-test.json`
 - `runs/nemotron-rerank-top20-test.json`
 - `runs/nemotron-rerank-top30-test.json`
+
+## GLiNER mention detection
+
+The existing loopback `nvidia/gliner-PII` service was reused with twelve
+news-oriented labels. One thousand articles, ordered by Newsflow item ID, were
+annotated at the model card's recommended threshold of 0.3. Predictions were
+scored against MIND title and abstract `SurfaceForms`; labels, normalized entity
+names, and Wikidata IDs were not included in the metric.
+
+| Matching policy | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Exact character span | 0.4974 | 0.7282 | 0.5910 |
+| Any character overlap, one-to-one | 0.5665 | 0.8294 | 0.6732 |
+
+GLiNER finds most MIND mentions but overpredicts relative to MIND's sparse entity
+annotations. It is accepted as the initial mention detector, with threshold and
+label calibration deferred to a separate calibration sample. The component does
+not claim entity linking.
+
+Artifacts:
+
+- `src/nlp/extract_entities.py`
+- `runs/gliner-ner-1000.json`

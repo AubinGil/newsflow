@@ -15,7 +15,7 @@ faiss-cpu
 # Phase 3
 # datasketch
 # spacy
-# gliner
+# GLiNER is consumed through the loopback HTTP service; requests is listed above.
 
 # Phase 4
 # feedparser

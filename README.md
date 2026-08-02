@@ -17,7 +17,8 @@ retrieval, ranking and evaluation half:
 | FAISS vector index (exact vs HNSW) | Built, benchmarked |
 | Encoder comparison (BGE vs Nemotron) | Built, benchmarked |
 | Cross-encoder reranking | Built, four configurations, three rejected |
-| NER, duplicate detection | **Not built** (PLAN phase 3) |
+| GLiNER mention detection | Built, evaluated on 1,000 MIND articles |
+| Duplicate detection | **Not built** (PLAN phase 3) |
 | Live RSS ingestion | **Not built** (PLAN phase 4) |
 | FastAPI serving and demo UI | **Not built** (PLAN phase 5) |
 
@@ -66,5 +67,21 @@ python src\eval\baseline.py --window-hours 24
 python src\eval\evaluate_blend.py --checkpoint runs\<run>\best.pt --alphas .1
 ```
 
+## NER results
+
+Newsflow reuses a loopback `nvidia/gliner-PII` service with a news-specific label
+set. `src/nlp/extract_entities.py` annotates title and abstract spans, writes resumable
+Parquet checkpoints, and evaluates mention detection against MIND's supplied surface
+forms. Wikidata linking is explicitly outside the reported score.
+
+| Sample | Exact precision | Exact recall | Exact F1 | Overlap F1 |
+|---:|---:|---:|---:|---:|
+| 1,000 articles | 0.4974 | 0.7282 | 0.5910 | 0.6732 |
+
+```powershell
+# Start a compatible GLiNER service on 127.0.0.1:8071, then:
+python src\nlp\extract_entities.py --limit 1000 `
+  --report runs\gliner-ner-1000.json
+```
 
 

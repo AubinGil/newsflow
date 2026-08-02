@@ -6,7 +6,7 @@ __pycache__/
 # Datasets and derived artifacts.
 # MIND is redistributed under Microsoft's own terms; fetch it with
 # src/data/download_mind.py rather than committing it.
-data/
+/data/
 
 # Model weights and vector indexes
 *.npz

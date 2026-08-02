@@ -1,0 +1,250 @@
+"""Annotate Newsflow articles with GLiNER and score spans against MIND entities."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Iterable
+
+import pandas as pd
+import requests
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_URL = "http://127.0.0.1:8071"
+DEFAULT_LABELS = (
+    "person", "organization", "location", "geopolitical entity", "event",
+    "product", "facility", "work of art", "law", "disease", "technology",
+    "sports team",
+)
+
+
+class GlinerClient:
+    """Client for the loopback-only GLiNER service reused by Newsflow."""
+
+    def __init__(self, base_url: str, timeout: float = 120) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+        self.session = requests.Session()
+
+    def health(self) -> dict:
+        response = self.session.get(f"{self.base_url}/health", timeout=5)
+        response.raise_for_status()
+        return response.json()
+
+    def extract(self, text: str, labels: Iterable[str], threshold: float) -> list[dict]:
+        response = self.session.post(
+            f"{self.base_url}/redact",
+            json={"text": text, "labels": list(labels), "threshold": threshold},
+            timeout=self.timeout,
+        )
+        response.raise_for_status()
+        entities = response.json().get("entities")
+        if not isinstance(entities, list):
+            raise RuntimeError("GLiNER response does not contain an entity list")
+        return entities
+
+
+def combined_article_text(title: str, abstract: str) -> tuple[str, int]:
+    """Return one inference string and the abstract's starting offset."""
+    title, abstract = str(title or ""), str(abstract or "")
+    if not title.strip():
+        return abstract, 0
+    if not abstract.strip():
+        return title, len(title)
+    return f"{title}\n\n{abstract}", len(title) + 2
+
+
+def split_article_entities(
+    entities: Iterable[dict], title_length: int, abstract_offset: int
+) -> tuple[list[dict], list[dict]]:
+    """Map combined-text spans back into title and abstract coordinates."""
+    title_entities, abstract_entities = [], []
+    for raw in entities:
+        entity = dict(raw)
+        start, end = int(entity["start"]), int(entity["end"])
+        if 0 <= start < end <= title_length:
+            title_entities.append(entity)
+        elif abstract_offset <= start < end:
+            entity["start"], entity["end"] = start - abstract_offset, end - abstract_offset
+            abstract_entities.append(entity)
+    return title_entities, abstract_entities
+
+
+def reference_spans(value: object) -> set[tuple[int, int]]:
+    """Expand MIND SurfaceForms and OccurrenceOffsets into character spans."""
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return set()
+    records = json.loads(value) if isinstance(value, str) else value
+    spans = set()
+    for record in records or []:
+        for surface, start in zip(
+            record.get("SurfaceForms") or [], record.get("OccurrenceOffsets") or []
+        ):
+            start = int(start)
+            spans.add((start, start + len(surface)))
+    return spans
+
+
+def predicted_spans(entities: Iterable[dict]) -> set[tuple[int, int]]:
+    return {(int(entity["start"]), int(entity["end"])) for entity in entities}
+
+
+def overlap_matches(
+    predicted: set[tuple[int, int]], references: set[tuple[int, int]]
+) -> int:
+    """Greedily compute one-to-one overlap matches, longest overlap first."""
+    candidates = []
+    for predicted_span in predicted:
+        for reference_span in references:
+            left = max(predicted_span[0], reference_span[0])
+            right = min(predicted_span[1], reference_span[1])
+            if left < right:
+                candidates.append((right - left, predicted_span, reference_span))
+    used_predictions, used_references = set(), set()
+    for _, predicted_span, reference_span in sorted(candidates, reverse=True):
+        if predicted_span not in used_predictions and reference_span not in used_references:
+            used_predictions.add(predicted_span)
+            used_references.add(reference_span)
+    return len(used_predictions)
+
+
+def scores(matches: int, predicted: int, reference: int) -> dict[str, float]:
+    precision = matches / predicted if predicted else 0.0
+    recall = matches / reference if reference else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return {"precision": precision, "recall": recall, "f1": f1}
+
+
+def evaluate_annotations(articles: pd.DataFrame) -> dict:
+    totals = {"predicted": 0, "reference": 0, "exact_matches": 0, "overlap_matches": 0}
+    annotated_fields = 0
+    for row in articles.itertuples(index=False):
+        for source, output in (
+            ("title_entities", "title_entities_gliner"),
+            ("abstract_entities", "abstract_entities_gliner"),
+        ):
+            references = reference_spans(getattr(row, source))
+            predictions = predicted_spans(json.loads(getattr(row, output)))
+            totals["predicted"] += len(predictions)
+            totals["reference"] += len(references)
+            totals["exact_matches"] += len(predictions & references)
+            totals["overlap_matches"] += overlap_matches(predictions, references)
+            annotated_fields += bool(references)
+    return {
+        "scope": "mention detection; labels and Wikidata IDs are not evaluated",
+        "articles": len(articles),
+        "fields_with_reference_entities": annotated_fields,
+        **totals,
+        "exact": scores(totals["exact_matches"], totals["predicted"], totals["reference"]),
+        "overlap": scores(
+            totals["overlap_matches"], totals["predicted"], totals["reference"]
+        ),
+    }
+
+
+def write_rows(rows: list[dict], output_path: Path) -> None:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).to_parquet(output_path, index=False)
+
+
+def annotate_articles(
+    articles_path: Path,
+    output_path: Path,
+    client: GlinerClient,
+    labels: tuple[str, ...],
+    threshold: float,
+    limit: int | None = None,
+    checkpoint_every: int = 250,
+    resume: bool = False,
+    report_path: Path | None = None,
+) -> dict:
+    if not articles_path.is_file():
+        raise FileNotFoundError(f"{articles_path} does not exist; run src/data/prepare.py first")
+    articles = pd.read_parquet(articles_path).sort_values("item_id")
+    required = {
+        "item_id", "news_id", "title", "abstract", "title_entities", "abstract_entities"
+    }
+    missing = required - set(articles.columns)
+    if missing:
+        raise ValueError(f"articles parquet is missing columns: {sorted(missing)}")
+    if limit is not None:
+        if limit < 1:
+            raise ValueError("--limit must be positive")
+        articles = articles.head(limit)
+
+    rows, completed = [], set()
+    if resume and output_path.is_file():
+        rows = pd.read_parquet(output_path).to_dict("records")
+        completed = {str(row["news_id"]) for row in rows}
+    try:
+        for row in articles.itertuples(index=False):
+            if str(row.news_id) in completed:
+                continue
+            text, abstract_offset = combined_article_text(row.title, row.abstract)
+            entities = client.extract(text, labels, threshold) if text else []
+            title_entities, abstract_entities = split_article_entities(
+                entities, len(str(row.title or "")), abstract_offset
+            )
+            record = row._asdict()
+            record["title_entities_gliner"] = json.dumps(title_entities, ensure_ascii=False)
+            record["abstract_entities_gliner"] = json.dumps(abstract_entities, ensure_ascii=False)
+            rows.append(record)
+            if checkpoint_every and len(rows) % checkpoint_every == 0:
+                write_rows(rows, output_path)
+                print(f"annotated {len(rows):,}/{len(articles):,} articles")
+    except Exception:
+        if rows:
+            write_rows(rows, output_path)
+        raise
+
+    write_rows(rows, output_path)
+    result = pd.DataFrame(rows)
+    report = {
+        "model": client.health().get("model", "unknown"),
+        "service_url": client.base_url,
+        "threshold": threshold,
+        "labels": list(labels),
+        "output": str(output_path),
+        "evaluation": evaluate_annotations(result),
+    }
+    report_path = report_path or output_path.with_suffix(".json")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--articles", type=Path, default=ROOT / "data/processed/articles.parquet")
+    parser.add_argument("--output", type=Path, default=ROOT / "data/processed/articles_ner.parquet")
+    parser.add_argument("--report", type=Path)
+    parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--labels", nargs="+", default=list(DEFAULT_LABELS))
+    parser.add_argument("--threshold", type=float, default=0.3)
+    parser.add_argument("--timeout", type=float, default=120)
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--checkpoint-every", type=int, default=250)
+    parser.add_argument("--resume", action="store_true")
+    args = parser.parse_args()
+    if not 0 <= args.threshold <= 1:
+        parser.error("--threshold must be between 0 and 1")
+    if args.checkpoint_every < 0:
+        parser.error("--checkpoint-every cannot be negative")
+    client = GlinerClient(args.url, args.timeout)
+    try:
+        client.health()
+    except requests.RequestException as exc:
+        parser.error(
+            f"GLiNER is unavailable at {args.url}: {exc}. Start the local service first."
+        )
+    report = annotate_articles(
+        args.articles, args.output, client, tuple(args.labels), args.threshold,
+        args.limit, args.checkpoint_every, args.resume, args.report,
+    )
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

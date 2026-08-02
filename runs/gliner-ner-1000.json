@@ -1,0 +1,39 @@
+{
+  "model": "nvidia/gliner-PII",
+  "service_url": "http://127.0.0.1:8071",
+  "threshold": 0.3,
+  "labels": [
+    "person",
+    "organization",
+    "location",
+    "geopolitical entity",
+    "event",
+    "product",
+    "facility",
+    "work of art",
+    "law",
+    "disease",
+    "technology",
+    "sports team"
+  ],
+  "output": "data\\processed\\articles_ner_1000.parquet",
+  "evaluation": {
+    "scope": "mention detection; labels and Wikidata IDs are not evaluated",
+    "articles": 1000,
+    "fields_with_reference_entities": 1495,
+    "predicted": 5107,
+    "reference": 3488,
+    "exact_matches": 2540,
+    "overlap_matches": 2893,
+    "exact": {
+      "precision": 0.4973565694145291,
+      "recall": 0.7282110091743119,
+      "f1": 0.5910413030831879
+    },
+    "overlap": {
+      "precision": 0.5664773839827687,
+      "recall": 0.8294151376146789,
+      "f1": 0.6731820826061663
+    }
+  }
+}
