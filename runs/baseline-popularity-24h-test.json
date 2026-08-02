@@ -1,0 +1,17 @@
+{
+  "baseline": "trailing_click_popularity",
+  "window_hours": 24.0,
+  "training_clicks_in_window": 46826,
+  "impressions": 58522,
+  "partition": "test",
+  "impression_ranking": {
+    "auc": 0.5278409785863262,
+    "mrr": 0.23490618269671437,
+    "ndcg@5": 0.24312556126363183,
+    "ndcg@10": 0.30611344901972004
+  },
+  "full_catalog": {
+    "recall@10": 0.0016137771821531771,
+    "ndcg@10": 0.0010005894235110967
+  }
+}

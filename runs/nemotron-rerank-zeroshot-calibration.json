@@ -1,0 +1,47 @@
+{
+  "impressions": 5000,
+  "reranker": "nvidia/llama-nemotron-rerank-1b-v2 @ http://127.0.0.1:8001/rerank (zero-shot)",
+  "partition": "chronological_calibration_first_n",
+  "retrieve_k": 100,
+  "candidate_recall@100": 0.1942359648684653,
+  "dual_tower_fusion": {
+    "recall@10": 0.05346245254745256,
+    "ndcg@10": 0.027647779222795783
+  },
+  "cross_encoder_rerank": [
+    {
+      "cross_weight": 0.0,
+      "recall@10": 0.05346245254745256,
+      "ndcg@10": 0.027647779222795783
+    },
+    {
+      "cross_weight": 0.2,
+      "recall@10": 0.055630706515706514,
+      "ndcg@10": 0.028714834736745434
+    },
+    {
+      "cross_weight": 0.4,
+      "recall@10": 0.057236763514263496,
+      "ndcg@10": 0.028463369452088546
+    },
+    {
+      "cross_weight": 0.6,
+      "recall@10": 0.05488065018315019,
+      "ndcg@10": 0.02767489810749069
+    },
+    {
+      "cross_weight": 0.8,
+      "recall@10": 0.046646456043956064,
+      "ndcg@10": 0.022675706245220528
+    },
+    {
+      "cross_weight": 1.0,
+      "recall@10": 0.03870312271062273,
+      "ndcg@10": 0.018511026777473367
+    }
+  ],
+  "latency": {
+    "retrieval_ms_per_impression": 0.22242696001776494,
+    "rerank_ms_per_impression": 500.13783678003233
+  }
+}

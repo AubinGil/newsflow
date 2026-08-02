@@ -1,0 +1,26 @@
+{
+  "impressions": 5000,
+  "partition": "chronological_test_first_n",
+  "retrieve_k": 100,
+  "candidate_recall@100": 0.1570202403152404,
+  "dual_tower_fusion": {
+    "recall@10": 0.06275301587301589,
+    "ndcg@10": 0.029008080401193605
+  },
+  "cross_encoder_rerank": [
+    {
+      "cross_weight": 0.1,
+      "recall@10": 0.06046968253968257,
+      "ndcg@10": 0.027600340441920126
+    },
+    {
+      "cross_weight": 1.0,
+      "recall@10": 0.004273333333333334,
+      "ndcg@10": 0.0020609710317137176
+    }
+  ],
+  "latency": {
+    "retrieval_ms_per_impression": 0.23033741999533958,
+    "rerank_ms_per_impression": 41.059703000017905
+  }
+}

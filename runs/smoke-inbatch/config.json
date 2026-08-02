@@ -1,0 +1,23 @@
+{
+  "variant": "content",
+  "epochs": 1,
+  "batch_size": 128,
+  "max_len": 50,
+  "model_dim": 128,
+  "heads": 4,
+  "layers": 2,
+  "dropout": 0.2,
+  "negatives": 20,
+  "validation_negatives": 100,
+  "in_batch": true,
+  "lr": 0.0003,
+  "weight_decay": 0.0001,
+  "workers": 0,
+  "seed": 42,
+  "device": "cuda",
+  "train_limit": 1024,
+  "dev_limit": 256,
+  "run_dir": "runs\\smoke-inbatch",
+  "num_items": 65238,
+  "negative_source": "impression"
+}

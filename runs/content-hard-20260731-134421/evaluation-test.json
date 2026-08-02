@@ -1,0 +1,36 @@
+{
+  "checkpoint": "runs\\content-hard-20260731-134421\\best.pt",
+  "checkpoint_epoch": 4,
+  "window_hours": 24.0,
+  "impressions": 58522,
+  "partition": "test",
+  "score": "(1-alpha)*standardized_neural + alpha*standardized_log_popularity",
+  "results": [
+    {
+      "alpha_popularity": 0.0,
+      "impression_ranking": {
+        "auc": 0.6342530745083185,
+        "mrr": 0.28878418060549876,
+        "ndcg@5": 0.3166987855164042,
+        "ndcg@10": 0.38173844865962764
+      },
+      "full_catalog": {
+        "recall@10": 0.0011701479982639206,
+        "ndcg@10": 0.0005065860370447031
+      }
+    },
+    {
+      "alpha_popularity": 0.1,
+      "impression_ranking": {
+        "auc": 0.6361521894110601,
+        "mrr": 0.2892986353830262,
+        "ndcg@5": 0.3174631924222458,
+        "ndcg@10": 0.38240914827547084
+      },
+      "full_catalog": {
+        "recall@10": 0.015510029328475247,
+        "ndcg@10": 0.0071195059158707
+      }
+    }
+  ]
+}

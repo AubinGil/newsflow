@@ -1,0 +1,10 @@
+{
+  "base_model": "cross-encoder/ms-marco-MiniLM-L6-v2",
+  "negative_source": "retrieval-mined fused top-K from train impressions",
+  "candidates": "C:\\Users\\aubin\\newsflow\\data\\processed\\reranker_candidates_nemotron3",
+  "positive_examples": 50000,
+  "total_pairs": 250000,
+  "negatives_per_positive": 4,
+  "history_items": 5,
+  "epochs": 1
+}

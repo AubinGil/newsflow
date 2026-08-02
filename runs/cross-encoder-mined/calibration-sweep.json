@@ -1,0 +1,51 @@
+{
+  "impressions": 5000,
+  "partition": "chronological_calibration_first_n",
+  "retrieve_k": 100,
+  "candidate_recall@100": 0.1942359648684653,
+  "dual_tower_fusion": {
+    "recall@10": 0.05346245254745256,
+    "ndcg@10": 0.027647779222795783
+  },
+  "cross_encoder_rerank": [
+    {
+      "cross_weight": 0.0,
+      "recall@10": 0.05346245254745256,
+      "ndcg@10": 0.027647779222795783
+    },
+    {
+      "cross_weight": 0.2,
+      "recall@10": 0.052331023976023995,
+      "ndcg@10": 0.026198932916341705
+    },
+    {
+      "cross_weight": 0.4,
+      "recall@10": 0.04453264874014877,
+      "ndcg@10": 0.021610380952243775
+    },
+    {
+      "cross_weight": 0.5,
+      "recall@10": 0.03702185508935509,
+      "ndcg@10": 0.017234757314116663
+    },
+    {
+      "cross_weight": 0.6,
+      "recall@10": 0.02446432761682761,
+      "ndcg@10": 0.011466085546431895
+    },
+    {
+      "cross_weight": 0.8,
+      "recall@10": 0.01198900793650794,
+      "ndcg@10": 0.006444038043502048
+    },
+    {
+      "cross_weight": 1.0,
+      "recall@10": 0.013092698412698417,
+      "ndcg@10": 0.006187155082581903
+    }
+  ],
+  "latency": {
+    "retrieval_ms_per_impression": 0.19830043999827468,
+    "rerank_ms_per_impression": 38.369586940016596
+  }
+}

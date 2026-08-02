@@ -1,0 +1,18 @@
+{
+  "checkpoint": "C:\\Users\\aubin\\newsflow\\runs\\content-nemotron3-hard-20260731\\best.pt",
+  "checkpoint_epoch": 4,
+  "variant": "content",
+  "protocol": "both",
+  "partition": "all",
+  "impressions": 73152,
+  "impression_ranking": {
+    "auc": 0.6430974910789944,
+    "mrr": 0.3064319433009964,
+    "ndcg@5": 0.33682213060935934,
+    "ndcg@10": 0.3989436845357418
+  },
+  "full_catalog": {
+    "recall@10": 0.0023973136762260785,
+    "ndcg@10": 0.001079081593283909
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "checkpoint": "C:\\Users\\aubin\\newsflow\\runs\\content-nemotron3-hard-20260731\\best.pt",
+  "checkpoint_epoch": 4,
+  "window_hours": 24.0,
+  "impressions": 73152,
+  "partition": "all",
+  "score": "(1-alpha)*standardized_neural + alpha*standardized_log_popularity",
+  "results": [
+    {
+      "alpha_popularity": 0.1,
+      "impression_ranking": {
+        "auc": 0.644425056403157,
+        "mrr": 0.3062621657414409,
+        "ndcg@5": 0.33633367125684793,
+        "ndcg@10": 0.39828502791983006
+      },
+      "full_catalog": {
+        "recall@10": 0.02829755252014794,
+        "ndcg@10": 0.013140396517754402
+      }
+    }
+  ]
+}

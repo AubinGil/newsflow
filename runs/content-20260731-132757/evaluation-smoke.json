@@ -1,0 +1,17 @@
+{
+  "checkpoint": "runs\\content-20260731-132757\\best.pt",
+  "checkpoint_epoch": 1,
+  "variant": "content",
+  "protocol": "both",
+  "impressions": 200,
+  "impression_ranking": {
+    "auc": 0.5387758143153483,
+    "mrr": 0.28591695566309794,
+    "ndcg@5": 0.2531207652602986,
+    "ndcg@10": 0.3260764429523988
+  },
+  "full_catalog": {
+    "recall@10": 0.0,
+    "ndcg@10": 0.0
+  }
+}

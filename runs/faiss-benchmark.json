@@ -1,0 +1,61 @@
+{
+  "checkpoint": "runs\\content-hard-20260731-134421\\best.pt",
+  "articles": 65238,
+  "dimensions": 128,
+  "queries": 5000,
+  "top_k": 100,
+  "metric": "inner_product",
+  "flat": {
+    "seconds": 0.1185313000169117,
+    "queries_per_second": 42182.95082637763,
+    "milliseconds_per_query": 0.02370626000338234
+  },
+  "hnsw": {
+    "m": 32,
+    "ef_construction": 200,
+    "build_seconds": 0.6981468999874778,
+    "index_bytes": 51158250,
+    "sweep": [
+      {
+        "ef_search": 16,
+        "ann_recall@k": 0.17421,
+        "seconds": 0.011925800004974008,
+        "queries_per_second": 419259.085169515,
+        "milliseconds_per_query": 0.0023851600009948013,
+        "speedup_vs_flat": 9.939064881808743
+      },
+      {
+        "ef_search": 32,
+        "ann_recall@k": 0.271912,
+        "seconds": 0.014826200000243261,
+        "queries_per_second": 337240.8304162875,
+        "milliseconds_per_query": 0.002965240000048652,
+        "speedup_vs_flat": 7.994718809605084
+      },
+      {
+        "ef_search": 64,
+        "ann_recall@k": 0.393208,
+        "seconds": 0.022129499993752688,
+        "queries_per_second": 225942.7461719214,
+        "milliseconds_per_query": 0.004425899998750538,
+        "speedup_vs_flat": 5.356257486629789
+      },
+      {
+        "ef_search": 128,
+        "ann_recall@k": 0.527786,
+        "seconds": 0.04552719998173416,
+        "queries_per_second": 109824.45663265117,
+        "milliseconds_per_query": 0.009105439996346831,
+        "speedup_vs_flat": 2.6035271236638167
+      },
+      {
+        "ef_search": 256,
+        "ann_recall@k": 0.665274,
+        "seconds": 0.09244370000669733,
+        "queries_per_second": 54086.97401378095,
+        "milliseconds_per_query": 0.018488740001339467,
+        "speedup_vs_flat": 1.2821998687668752
+      }
+    ]
+  }
+}

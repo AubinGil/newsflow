@@ -1,0 +1,18 @@
+{
+  "impressions": 5000,
+  "partition": "chronological_test_first_n",
+  "retrieve_k": 100,
+  "candidate_recall@100": 0.1441895981795982,
+  "dual_tower_fusion": {
+    "recall@10": 0.036617070707070695,
+    "ndcg@10": 0.017413227782934942
+  },
+  "cross_encoder_rerank": {
+    "recall@10": 0.014565555555555557,
+    "ndcg@10": 0.006318430233129666
+  },
+  "latency": {
+    "retrieval_ms_per_impression": 0.22218041999731214,
+    "rerank_ms_per_impression": 42.70420716000372
+  }
+}

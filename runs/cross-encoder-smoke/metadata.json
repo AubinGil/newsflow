@@ -1,0 +1,8 @@
+{
+  "base_model": "cross-encoder/ms-marco-MiniLM-L6-v2",
+  "positive_examples": 100,
+  "total_pairs": 500,
+  "negatives_per_positive": 4,
+  "history_items": 5,
+  "epochs": 0.01
+}
