@@ -1,0 +1,23 @@
+{
+  "status": "ok",
+  "fetched": 363,
+  "added": 38,
+  "pruned": 0,
+  "catalog_size": 400,
+  "sources": [
+    "Al Jazeera \u2013 Breaking News, World News and Video from Al Jazeera",
+    "Ars Technica - All content",
+    "BBC News",
+    "CBC | Top Stories News",
+    "Deutsche Welle",
+    "Just In",
+    "NASA",
+    "NPR Topics: News",
+    "News (English) - World Health Organization",
+    "World news | The Guardian"
+  ],
+  "source_count": 10,
+  "retention_hours": 48,
+  "model": "nvidia/Nemotron-3-Embed-1B-BF16",
+  "generated_at": "2026-08-03T12:15:29.287899+00:00"
+}

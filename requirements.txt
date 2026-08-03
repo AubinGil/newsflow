@@ -16,7 +16,7 @@ accelerate
 faiss-cpu
 
 # Phase 3
-# datasketch
+datasketch
 gliner   # only for --local-model / gliner_service.py; the HTTP path needs just requests
 spacy
 spacy-curated-transformers   # what en_core_web_trf 3.8 actually needs.
@@ -25,12 +25,10 @@ spacy-curated-transformers   # what en_core_web_trf 3.8 actually needs.
 # The model itself is not on PyPI: python -m spacy download en_core_web_trf
 
 # Phase 4
-# feedparser
-# trafilatura
+feedparser
+trafilatura
 
 # Phase 5
 # fastapi
 # uvicorn
-
-
 

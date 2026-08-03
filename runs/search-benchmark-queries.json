@@ -1,0 +1,386 @@
+{
+  "protocol": "SEARCH_BENCHMARK.md",
+  "generator": "llama3.2",
+  "temperature": 0,
+  "seed": 42,
+  "prompt": "Write one plausible 5 to 12 word web search query for this news story. Paraphrase it; do not copy any three consecutive words. Output only the query.\n\n",
+  "calibration": [
+    {
+      "item_id": 30173,
+      "news_id": "N37153",
+      "query": "Houston Astros superstitions baseball history curse legends sports folklore and tradition explained."
+    },
+    {
+      "item_id": 47967,
+      "news_id": "N53168",
+      "query": "Trump's tweets linked to alleged misconduct by former US ambassador Yovanovitch"
+    },
+    {
+      "item_id": 51663,
+      "news_id": "N56495",
+      "query": "Trump administration insider reveals alleged plot to drop Pence from presidential ticket."
+    },
+    {
+      "item_id": 62509,
+      "news_id": "N7541",
+      "query": "WWE 2K20 game features complete list of wrestlers and their details"
+    },
+    {
+      "item_id": 43627,
+      "news_id": "N49262",
+      "query": "Social Security reforms: What's changing and who will be affected most."
+    },
+    {
+      "item_id": 41384,
+      "news_id": "N47243",
+      "query": "Top 25 college football matchups with predicted point spreads and odds."
+    },
+    {
+      "item_id": 25841,
+      "news_id": "N33254",
+      "query": "Felicity Huffman exclusive interview opportunities after prison release spark media frenzy"
+    },
+    {
+      "item_id": 52669,
+      "news_id": "N5740",
+      "query": "Lions football team rallies after halftime deficit in playoff game against Hughson"
+    },
+    {
+      "item_id": 9908,
+      "news_id": "N18915",
+      "query": "Man killed in Maryland Popeyes brawl over popular fried chicken sandwich."
+    },
+    {
+      "item_id": 37581,
+      "news_id": "N43820",
+      "query": "Rising singer cancels US tour due to struggles with mental health issues."
+    },
+    {
+      "item_id": 40134,
+      "news_id": "N46118",
+      "query": "Michigan woman injured by stray bullet during altercation on rural road."
+    },
+    {
+      "item_id": 55129,
+      "news_id": "N59614",
+      "query": "Colts players face disciplinary action over judge altercation in downtown Indianapolis incident."
+    },
+    {
+      "item_id": 9813,
+      "news_id": "N1883",
+      "query": "New Jersey school administrator quits amid employee complaints of workplace misconduct."
+    },
+    {
+      "item_id": 46453,
+      "news_id": "N51805",
+      "query": "Nets Kyrie Irving responds to criticism over reported team conflicts and mood."
+    },
+    {
+      "item_id": 50913,
+      "news_id": "N5582",
+      "query": "Easy Thanksgiving grocery shopping made simple with expert advice and planning."
+    },
+    {
+      "item_id": 59131,
+      "news_id": "N63215",
+      "query": "Veterans affairs secretary advocates for medical marijuana research and treatment options."
+    },
+    {
+      "item_id": 26208,
+      "news_id": "N33585",
+      "query": "Diego Sanchez Demian Maia Fight Schedule Las Vegas Next Year Announced"
+    },
+    {
+      "item_id": 25056,
+      "news_id": "N32548",
+      "query": "Dog stays put after discovering beloved pet shop unexpectedly shut down."
+    },
+    {
+      "item_id": 23954,
+      "news_id": "N31556",
+      "query": "Social Security payment delay sparks outrage over bureaucratic obstruction of vulnerable citizens."
+    },
+    {
+      "item_id": 57856,
+      "news_id": "N62068",
+      "query": "Seahawks players shine in comeback win against Browns in Week 6."
+    },
+    {
+      "item_id": 28896,
+      "news_id": "N36003",
+      "query": "MLB sign stealing scandal: Cora, Beltran linked to Astros' 2017 championship"
+    },
+    {
+      "item_id": 10787,
+      "news_id": "N19706",
+      "query": "Naval SEAL's war crimes sentence reduced by top admiral in surprise move."
+    },
+    {
+      "item_id": 32492,
+      "news_id": "N39240",
+      "query": "Coatesville Prep Football Playoff Matchup Against Garnett Valley This Friday Night"
+    },
+    {
+      "item_id": 5429,
+      "news_id": "N14884",
+      "query": "Texas-born quarterbacks form lasting bond over football and community service endeavors."
+    },
+    {
+      "item_id": 9742,
+      "news_id": "N18766",
+      "query": "Investors' massive cash reserves fuel optimism for continued stock market gains."
+    }
+  ],
+  "evaluation": [
+    {
+      "item_id": 54595,
+      "news_id": "N59133",
+      "query": "Cincinnati apartment rentals by price range and amenities available now"
+    },
+    {
+      "item_id": 30610,
+      "news_id": "N37547",
+      "query": "Ray Allen NBA comeback rumors from 2016 Celtics return speculation revealed recently."
+    },
+    {
+      "item_id": 18658,
+      "news_id": "N26790",
+      "query": "Kansas City proposes bill to combat housing discrimination against convicted felons nationwide."
+    },
+    {
+      "item_id": 53552,
+      "news_id": "N58195",
+      "query": "Rare giant snake found in Florida, prompting concerns about invasive species."
+    },
+    {
+      "item_id": 59935,
+      "news_id": "N6394",
+      "query": "New businesses opening in Indianapolis this year"
+    },
+    {
+      "item_id": 26030,
+      "news_id": "N33424",
+      "query": "Chiefs vs Broncos NFL matchup predictions on short week in Denver."
+    },
+    {
+      "item_id": 41824,
+      "news_id": "N4764",
+      "query": "NFL player refuses to play after joining new team unexpectedly"
+    },
+    {
+      "item_id": 4768,
+      "news_id": "N14289",
+      "query": "Gender reveal party accident causes fatal injury to Indiana woman suddenly."
+    },
+    {
+      "item_id": 9711,
+      "news_id": "N18738",
+      "query": "Congressman predicts potential impeachment inquiry conclusion before 2024 year-end deadline."
+    },
+    {
+      "item_id": 57176,
+      "news_id": "N61456",
+      "query": "Trans fat consumption linked to significantly elevated Alzheimer's disease risk levels."
+    },
+    {
+      "item_id": 2913,
+      "news_id": "N12619",
+      "query": "Wisconsin winter storm forecast: Morning commute hit by heavy snowfall expected."
+    },
+    {
+      "item_id": 8917,
+      "news_id": "N18022",
+      "query": "Guilford County car accident leaves one dead Tuesday evening, police investigation ongoing."
+    },
+    {
+      "item_id": 40038,
+      "news_id": "N46031",
+      "query": "Orlando weather forecast for the upcoming week and current conditions online now."
+    },
+    {
+      "item_id": 14769,
+      "news_id": "N2329",
+      "query": "1980s holiday season consumer goods prices compared to modern day equivalents online."
+    },
+    {
+      "item_id": 9352,
+      "news_id": "N18414",
+      "query": "Stockton man arrested after fatal attack on miniature horses and cat shootings."
+    },
+    {
+      "item_id": 10858,
+      "news_id": "N19770",
+      "query": "Best holiday destinations in the United States for a festive getaway."
+    },
+    {
+      "item_id": 32534,
+      "news_id": "N39279",
+      "query": "Kansas City weather forecast Tuesday cold front arrival temperature drop expected"
+    },
+    {
+      "item_id": 21006,
+      "news_id": "N28903",
+      "query": "Libertarian candidate challenges Republican mayor in Indiana local election November 5th."
+    },
+    {
+      "item_id": 24920,
+      "news_id": "N32425",
+      "query": "Isaiah Thomas returns to TD Garden as Celtics legend before trade."
+    },
+    {
+      "item_id": 45507,
+      "news_id": "N50954",
+      "query": "Trump proposes increasing e-cigarette age limit to combat rising youth vaping."
+    },
+    {
+      "item_id": 64982,
+      "news_id": "N9768",
+      "query": "Bengals vow to persevere through entire NFL season without a single loss"
+    },
+    {
+      "item_id": 59197,
+      "news_id": "N63275",
+      "query": "How to Safely Drain and Close a Pus-Filled Acne Pimple Naturally"
+    },
+    {
+      "item_id": 44472,
+      "news_id": "N50021",
+      "query": "Washington Redskins unlikely to honor Trent Williams' remaining 2019 NFL contract."
+    },
+    {
+      "item_id": 28037,
+      "news_id": "N35230",
+      "query": "Trump's proposed changes to school meal programs sparking nationwide hunger concerns."
+    },
+    {
+      "item_id": 57454,
+      "news_id": "N61706",
+      "query": "US cities struggling with high student loan burden and financial stress nationwide."
+    },
+    {
+      "item_id": 1142,
+      "news_id": "N11024",
+      "query": "House Speaker Pelosi leads historic impeachment inquiry vote in US Congress."
+    },
+    {
+      "item_id": 42114,
+      "news_id": "N47900",
+      "query": "Atlanta restaurants featured on 2019 list of top date night dining spots."
+    },
+    {
+      "item_id": 18993,
+      "news_id": "N27091",
+      "query": "Expansion planned for homeless shelter near Detroit sports venues and restaurants."
+    },
+    {
+      "item_id": 2949,
+      "news_id": "N12651",
+      "query": "Minnesota health officials seek halt to water pollution case against local firm."
+    },
+    {
+      "item_id": 10543,
+      "news_id": "N19487",
+      "query": "Anaheim Police Detective Julissa Trapp's new podcast inspiration revealed in interview."
+    },
+    {
+      "item_id": 45459,
+      "news_id": "N50910",
+      "query": "Australia's bushfire crisis worsens with devastating Sydney fire response efforts underway."
+    },
+    {
+      "item_id": 35175,
+      "news_id": "N41655",
+      "query": "US military secrecy surrounding heroic canine involved in high-profile counterterrorism operation."
+    },
+    {
+      "item_id": 4917,
+      "news_id": "N14422",
+      "query": "Astros clinch must-win playoff series against Yankees in dramatic comeback victory."
+    },
+    {
+      "item_id": 5230,
+      "news_id": "N14704",
+      "query": "NFL Thursday Night Games History Denver Broncos Kansas City Chiefs 2006 Season"
+    },
+    {
+      "item_id": 55680,
+      "news_id": "N60109",
+      "query": "Impeachment Hearings: Gaetz Defends Against Allegations of Schiff's Unfair Tactics"
+    },
+    {
+      "item_id": 60975,
+      "news_id": "N64876",
+      "query": "Pumpkin beers ranked by Cicerone expert in comprehensive tasting review"
+    },
+    {
+      "item_id": 5328,
+      "news_id": "N14793",
+      "query": "Things to do in DC and Northern Virginia this holiday weekend"
+    },
+    {
+      "item_id": 54394,
+      "news_id": "N58953",
+      "query": "Raheem Sterling altercation sparked by Liverpool fan hatred, says England defender Rose."
+    },
+    {
+      "item_id": 61614,
+      "news_id": "N6736",
+      "query": "Missouri abortion license dispute hearing continues with new witnesses and testimony."
+    },
+    {
+      "item_id": 23401,
+      "news_id": "N31058",
+      "query": "Rep Van Drew stance on Trump impeachment sparks controversy among Democrats nationwide."
+    },
+    {
+      "item_id": 34051,
+      "news_id": "N40643",
+      "query": "UK parliamentary election campaigning intensifies ahead of general election schedule announcement."
+    },
+    {
+      "item_id": 35469,
+      "news_id": "N4192",
+      "query": "Massacre victims linked to Mormon community in Mexico's dark past revealed."
+    },
+    {
+      "item_id": 13958,
+      "news_id": "N2256",
+      "query": "Michigan State Basketball Team Mourns Loss of Young Brother Cassius' Friend Zachary"
+    },
+    {
+      "item_id": 34909,
+      "news_id": "N41415",
+      "query": "Impeachment inquiry updates: Pelosi accuses Trump of bribery, lawmakers react strongly overseas."
+    },
+    {
+      "item_id": 11175,
+      "news_id": "N20054",
+      "query": "Snowstorm forecast revised, multiple systems bring heavy snow and extreme cold."
+    },
+    {
+      "item_id": 22930,
+      "news_id": "N30634",
+      "query": "Selena Gomez comeback sparks Taylor Swift fan reaction and praise for friend."
+    },
+    {
+      "item_id": 25785,
+      "news_id": "N33203",
+      "query": "Weight loss success story with simple morning coffee habit transformation revealed."
+    },
+    {
+      "item_id": 38024,
+      "news_id": "N44219",
+      "query": "Law enforcement officer kills police chief at national convention gathering event."
+    },
+    {
+      "item_id": 53286,
+      "news_id": "N57956",
+      "query": "Thailand's top golfer pulls off incredible rescue from Japanese lake hazard."
+    },
+    {
+      "item_id": 43261,
+      "news_id": "N48933",
+      "query": "Data breaches: how to protect personal info from cyber attacks regularly."
+    }
+  ]
+}

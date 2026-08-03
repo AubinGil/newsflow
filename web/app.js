@@ -7,6 +7,7 @@ const feedTitle = document.querySelector('#feed-title');
 const feedKicker = document.querySelector('#feed-kicker');
 const resetSearch = document.querySelector('#reset-search');
 const emptyState = document.querySelector('#empty-state');
+const clusterList = document.querySelector('#cluster-list');
 
 async function request(path) {
   const response = await fetch(path);
@@ -141,6 +142,15 @@ async function start() {
     document.querySelector('#catalog-state').textContent = `${payload.catalog_size.toLocaleString()} stories online`;
     renderProfiles();
     await loadFeed(0);
+    const clusterPayload = await request('/api/clusters/today');
+    clusterList.innerHTML = clusterPayload.clusters.length ? clusterPayload.clusters.map(cluster => `
+      <article class="cluster-row">
+        <div class="cluster-spine"><strong>${cluster.outlets}</strong><span>outlets</span></div>
+        <div><p class="eyebrow">${escapeHtml(cluster.lead.subcategory)}</p>
+          <h3>${escapeHtml(cluster.lead.title)}</h3>
+          <ul>${cluster.stories.slice(1, 4).map(story => `<li>${escapeHtml(story.subcategory)} — ${escapeHtml(story.title)}</li>`).join('')}</ul>
+        </div>
+      </article>`).join('') : '<p class="cluster-empty">No multi-outlet stories in the current 48-hour wire.</p>';
   } catch (error) {
     showError(error.message);
     document.querySelector('#catalog-state').textContent = 'Signal unavailable';

@@ -11,14 +11,18 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from embed_articles import article_text
+try:
+    from .embed_articles import article_text
+except ImportError:  # direct script execution
+    from embed_articles import article_text
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_URL = "http://127.0.0.1:8093/embed"
 
 
-def request_embeddings(url: str, texts: list[str], timeout: int) -> tuple[np.ndarray, str]:
-    payload = json.dumps({"texts": texts, "input_type": "passage"}).encode("utf-8")
+def request_embeddings(url: str, texts: list[str], timeout: int,
+                       input_type: str = "passage") -> tuple[np.ndarray, str]:
+    payload = json.dumps({"texts": texts, "input_type": input_type}).encode("utf-8")
     request = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         result = json.load(response)

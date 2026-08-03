@@ -19,10 +19,10 @@ retrieval, ranking and evaluation half:
 | Cross-encoder reranking | Built, four configurations, three rejected |
 | Mention detection (NER) | Built, four arms compared on 1,000 MIND articles |
 | Local demo server and UI | Built, serves the trained checkpoint (see below) |
-| Duplicate detection | **Not built** (PLAN phase 3) |
+| Duplicate detection | Built (MinHash candidates + embedding confirmation) |
 | Recency vs click-popularity prior | Built, measured (the Phase 4 ranking gate) |
-| Live RSS ingestion | **Not built** (PLAN phase 4) |
-| Cluster view, `/similar` endpoint | **Not built** (PLAN phase 5) |
+| Live RSS ingestion | Operational, including duplicate assignment |
+| Cluster view, `/similar` endpoint | Built |
 
 [RESULTS.md](RESULTS.md) is the complete experimental record, including the
 negative results.
@@ -44,17 +44,18 @@ how the edition was scored](docs/screenshots/feed.jpg)
 prepared catalog, then opens `http://127.0.0.1:8080`. It needs the setup and data
 pipeline below to have run first. [DEMO.md](DEMO.md) covers the launcher options.
 
-The feed is the measured system: the same content dual tower fused with the 24-hour
+The feed is the measured system: the Nemotron content dual tower fused with the 24-hour
 popularity prior at the frozen 0.10 weight, with each story traced back to the item in
 that reader's history it sits closest to. The five reading profiles are mined from real
 MIND dev users — one distinct user per profile, and only where that user's clicks are
 dominated by the profile's categories.
 
-Two things it is **not**. The server is a **standard-library `ThreadingHTTPServer`**,
+The server is a **standard-library `ThreadingHTTPServer`**,
 not FastAPI or any framework — one process, CPU, localhost, no auth and no persistence.
-And the **search box is a plain lexical scan** written for the demo, not the FAISS and
-Nemotron retrieval path that RESULTS.md measures; do not read search quality as a
-retrieval result. The signal number beside each story ranks it against the others in
+The search box uses exact FAISS retrieval over the trained Nemotron projection, then
+the frozen 0.8-weight reranker when its service is available. It falls back to semantic
+retrieval and finally lexical matching if a local service is offline. The signal number
+beside each story ranks it against the others in
 that edition and is not a probability.
 
 ![Recommended stories in a three-column grid, each carrying its own signal number and the
@@ -88,16 +89,46 @@ python src\data\embed_articles_nemotron.py  # -> article_embs_nemotron3.npz (nee
 these two files. `mine_reranker_candidates.py` produces the reranker training
 candidates and requires a trained retrieval checkpoint, so it belongs after Phase 1.
 
+## Live ingestion
+
+With the Nemotron service running on port 8093, ingest the default feeds and restart
+the demo:
+
+```powershell
+python -m src.ingest.rss
+# Optional: install the 30-minute Windows task (run once).
+.\scripts\install_ingest_task.ps1
+```
+
+Repeat `--feed URL` for a custom feed list. The idempotent job stores RSS-provided
+summaries (not publisher page text), assigns IDs above the frozen MIND vocabulary, and
+atomically updates `data/live`. Live candidates use 80% neural score and 20% first-seen
+recency; historical candidates retain the measured 90% neural / 10% click-popularity blend.
+The server notices new atomic sidecars on the next request without a restart, and ingestion
+keeps a rolling 48-hour catalog. The recorded live smoke run fetched 363 stories from all 10
+configured sources and added the 38 it had not already seen — the job is idempotent, so a
+re-run over an already-populated catalog fetches everything and stores only what is new —
+leaving 400 live items served through both feed and search.
+`runs/live-ingest-smoke.json` is that run's report.
+
 ## Tests
 
 ```powershell
 .\.venv\Scripts\python -m pytest tests -q
 ```
 
-The suite covers the two pure components: MIND preparation (`test_prepare.py`,
-a golden fixture asserting history de-duplication, timestamp tie-breaking and
-cold-start counting) and NER span scoring (`test_extract_entities.py`). Both run
-offline in under a second and need neither the dataset nor a model service.
+63 tests across ten files, all offline in under two seconds, needing neither the
+dataset nor a model service. They cover MIND preparation (`test_prepare.py`, a golden
+fixture asserting history de-duplication, timestamp tie-breaking and cold-start
+counting), NER span scoring on both denominators, the leave-one-out gazetteer, typed
+regex extraction, popularity/recency blending, RSS ingestion identity and retention,
+story clustering, and the serving layer — including static-path traversal (`/../` and
+`%2e%2e`), profile-slot tie rejection, relevance spread on degenerate input, and the
+CPU entry point's padding trim and non-finite clamp.
+
+These are fixture tests. No test loads trained weights — the one that builds a `SASRec`
+does so with random initialization to exercise the CPU entry point — so a passing suite
+is not evidence that the measured numbers reproduce. `runs/` is what backs those.
 
 ## Phase 1 results
 
@@ -187,4 +218,3 @@ backend change cannot be mistaken for a model change.
 ```powershell
 python src\nlp\gliner_service.py --model urchade/gliner_multi-v2.1 --port 8071
 ```
-

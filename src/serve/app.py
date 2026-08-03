@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 import pandas as pd
+import numpy as np
 import torch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,7 +46,7 @@ def behavior_path(split: str) -> Path:
 
 
 def default_checkpoint() -> Path:
-    preferred = ROOT / "runs" / "content-hard-20260731-134421" / "best.pt"
+    preferred = ROOT / "runs" / "content-nemotron3-hard-20260731" / "best.pt"
     if preferred.is_file():
         return preferred
     candidates = sorted((ROOT / "runs").glob("**/best.pt"), key=lambda path: path.stat().st_mtime)
@@ -168,7 +169,71 @@ class NewsflowEngine:
             ids = torch.arange(num_items + 1, device=self.device)
             self.item_vectors = self.model.item_encoder(ids).float()
         self.popularity = self._load_popularity(num_items)
+        self._live_lock = threading.RLock()
+        self._live_signature = None
+        self.live_articles, self.live_ids, self.live_vectors, self.live_recency = {}, [], None, None
+        self.refresh_live(force=True)
         self.profiles = self._load_profiles()
+        self.semantic_search = None
+
+    @staticmethod
+    def _live_paths() -> tuple[Path, Path]:
+        return ROOT / "data/live/articles.json", ROOT / "data/live/embeddings.npz"
+
+    def _current_live_signature(self):
+        paths = self._live_paths()
+        return tuple((path.stat().st_mtime_ns, path.stat().st_size) if path.is_file() else None
+                     for path in paths)
+
+    def refresh_live(self, force: bool = False) -> bool:
+        """Swap in a complete changed sidecar, retaining the last good snapshot on races."""
+        signature = self._current_live_signature()
+        if not force and signature == self._live_signature:
+            return False
+        with self._live_lock:
+            signature = self._current_live_signature()
+            if not force and signature == self._live_signature:
+                return False
+            try:
+                snapshot = self._load_live()
+            except (OSError, ValueError, RuntimeError, KeyError) as exc:
+                if force:
+                    raise
+                print(f"[newsflow] live refresh deferred: {exc}", flush=True)
+                return False
+            self.live_articles, self.live_ids, self.live_vectors, self.live_recency = snapshot
+            self._live_signature = signature
+            print(f"[newsflow] loaded {len(self.live_articles)} live stories", flush=True)
+            return True
+
+    def _load_live(self):
+        catalog, embeddings = self._live_paths()
+        if not catalog.is_file() or not embeddings.is_file():
+            return {}, [], None, None
+        rows = json.loads(catalog.read_text(encoding="utf-8"))
+        with np.load(embeddings, allow_pickle=False) as data:
+            raw = torch.from_numpy(data["embeddings"].astype(np.float32)).to(self.device)
+            ids = data["item_ids"].astype(int).tolist()
+        if raw.ndim != 2 or len(raw) != len(rows):
+            raise RuntimeError("live catalog and embedding row counts disagree")
+        encoder = self.model.item_encoder
+        if encoder.content_projection is None:
+            raise RuntimeError("live articles require a content checkpoint")
+        expected_dimensions = encoder.content_projection[0].in_features
+        if raw.shape[1] != expected_dimensions:
+            raise RuntimeError(
+                f"live embeddings have {raw.shape[1]} dimensions but the checkpoint expects "
+                f"{expected_dimensions}; use the Nemotron checkpoint or re-embed with its encoder"
+            )
+        with torch.inference_mode():
+            vectors = encoder.output_norm(encoder.content_projection(raw)).float()
+        by_id = {int(row["item_id"]): row for row in rows}
+        if set(ids) != set(by_id):
+            raise RuntimeError("live catalog and embeddings disagree; rerun ingestion")
+        now = datetime.now().astimezone()
+        recency = torch.tensor([math.exp(-max(0, (now-datetime.fromisoformat(by_id[i]["first_seen"])).total_seconds())/86400)
+                                for i in ids], device=self.device)
+        return by_id, ids, vectors, standardize(recency)
 
     def _load_popularity(self, num_items: int) -> torch.Tensor:
         events: list[tuple[datetime, int]] = []
@@ -241,6 +306,16 @@ class NewsflowEngine:
         relevance: int | None = None,
         score: float | None = None,
     ) -> dict:
+        if item_id in self.live_articles:
+            row = self.live_articles[item_id]
+            result = {"id": item_id, "news_id": row["news_id"], "category": "Live",
+                      "subcategory": row["source"], "title": row["title"],
+                      "abstract": strip_duplicate_abstract(row["title"], row["abstract"]),
+                      "url": row["url"]}
+            if reason: result["reason"] = reason
+            if relevance is not None: result["relevance"] = relevance
+            if score is not None: result["score"] = round(float(score), 3)
+            return result
         row = self.by_id.loc[item_id]
         abstract = "" if pd.isna(row.abstract) else strip_duplicate_abstract(str(row.title), str(row.abstract))
         result = {
@@ -279,13 +354,16 @@ class NewsflowEngine:
         }
 
     def bootstrap(self) -> dict:
+        self.refresh_live()
         return {
             "profiles": [self.public_profile(profile) for profile in self.profiles],
-            "catalog_size": len(self.articles),
+            "catalog_size": len(self.articles) + len(self.live_articles),
+            "live_size": len(self.live_articles),
             "model": "SASRec content + 24h signal",
         }
 
     def feed(self, profile_id: int, limit: int = 13) -> dict:
+        self.refresh_live()
         profile = self.profiles[profile_id % len(self.profiles)]
         history = profile["history"][-self.model.max_len :]
         inputs = torch.zeros(1, self.model.max_len, dtype=torch.long, device=self.device)
@@ -296,36 +374,96 @@ class NewsflowEngine:
             scores = 0.9 * neural + 0.1 * self.popularity
             scores[0] = -torch.inf
             scores[torch.tensor(history, device=self.device)] = -torch.inf
-            candidate_ids = scores.topk(min(limit * 8, len(scores) - 1)).indices.tolist()
+            historical = [(float(scores[item]), int(item)) for item in
+                          scores.topk(min(limit * 8, len(scores) - 1)).indices]
+            live = []
+            if self.live_vectors is not None:
+                live_scores = 0.8 * standardize((user @ self.live_vectors.T)[0]) + 0.2 * self.live_recency
+                live = sorted([(float(score), item) for score, item in zip(live_scores, self.live_ids)],
+                              reverse=True)
+            candidates = historical + live
+            # The two sources have separately normalized priors. A small source quota
+            # prevents the much larger historical catalog's extreme tail from making
+            # every zero-click live item unreachable in the actual product.
+            live_quota = min(4, len(live), max(1, limit // 3))
+            candidate_ids = ([item for _, item in historical[:3]] +
+                             [item for _, item in live[:live_quota]] +
+                             [item for _, item in historical[3:]] +
+                             [item for _, item in live[live_quota:]])
 
         chosen: list[int] = []
         category_counts: Counter[str] = Counter()
+        seen_clusters: set[str] = set()
         for item in candidate_ids:
-            category = self.category_lookup[item]
+            category = "live" if item in self.live_articles else self.category_lookup[item]
+            cluster = self.live_articles.get(item, {}).get("cluster_id")
+            if cluster and cluster in seen_clusters:
+                continue
             if category_counts[category] >= 4:
                 continue
             chosen.append(item)
+            if cluster: seen_clusters.add(cluster)
             category_counts[category] += 1
             if len(chosen) == limit:
                 break
 
-        values = [float(scores[item].cpu()) for item in chosen]
+        score_by_item = {item: score for score, item in candidates}
+        values = [score_by_item[item] for item in chosen]
         stories = []
         history_tensor = torch.tensor(history, device=self.device)
         for item, value, relevance in zip(chosen, values, relative_relevance(values)):
-            similarity = torch.mv(self.item_vectors[history_tensor], self.item_vectors[item]).argmax().item()
+            vector = self.live_vectors[self.live_ids.index(item)] if item in self.live_articles else self.item_vectors[item]
+            similarity = torch.mv(self.item_vectors[history_tensor], vector).argmax().item()
             because = self.article(history[similarity])["title"]
             stories.append(self.article(item, f"Because you read “{because}”", relevance, value))
         return {"profile": self.public_profile(profile), "stories": stories}
 
     def search(self, query: str, limit: int = 20) -> dict:
+        self.refresh_live()
         query = query.strip()
         tokens = set(TOKEN_RE.findall(query.lower()))
         if not tokens:
             return {"query": query, "stories": []}
+        try:
+            if self.semantic_search is None:
+                from src.search.search import SemanticSearch
+                self.semantic_search = SemanticSearch(
+                    ROOT/"data/processed/article_embs_nemotron3.npz",
+                    rerank_url="http://127.0.0.1:8001/rerank",
+                    checkpoint_path=default_checkpoint(),
+                    index_path=ROOT/"data/processed/faiss_nemotron_search.index")
+            candidates, retrieval = self.semantic_search.retrieve(query,20)
+            documents=[f"{self.by_id.loc[int(item)].title}. {self.by_id.loc[int(item)].abstract}"
+                       for item in candidates]
+            mode="semantic"
+            try:
+                order=self.semantic_search.rerank(query,documents,retrieval)
+                candidates=candidates[order]; retrieval=retrieval[order]; mode="semantic + reranker"
+            except (OSError, ValueError, KeyError):
+                pass
+            best=list(zip(retrieval[:limit].tolist(),candidates[:limit].tolist()))
+            # The frozen semantic index covers MIND. Preserve immediate searchability
+            # for hot-reloaded live items with a small exact lexical lane.
+            live_matches=[]
+            for item,row in self.live_articles.items():
+                text=f"{row['title']} {row['abstract']}".lower()
+                overlap=len(tokens & set(TOKEN_RE.findall(text)))
+                if overlap:
+                    live_matches.append((overlap/len(tokens),item))
+            live_matches.sort(reverse=True)
+            if live_matches:
+                best=live_matches[:min(3,limit)]+best
+                best=best[:limit]
+            relevances=relative_relevance([score for score,_ in best])
+            return {"query":query,"mode":mode,"stories":[
+                self.article(item,f"Semantic match · {mode}",grade,score)
+                for (score,item),grade in zip(best,relevances)]}
+        except (OSError, RuntimeError, ValueError):
+            pass
         phrase = query.lower()
         scored: list[tuple[float, int]] = []
-        for row in self.articles.itertuples():
+        rows = list(self.articles.itertuples()) + [type("LiveRow", (), row) for row in self.live_articles.values()]
+        for row in rows:
             title = str(row.title).lower()
             abstract = "" if pd.isna(row.abstract) else str(row.abstract).lower()
             title_tokens = set(TOKEN_RE.findall(title))
@@ -349,7 +487,26 @@ class NewsflowEngine:
             self.article(item, f"Matched {query}", relevance, score)
             for (score, item), relevance in zip(best, relevances)
         ]
-        return {"query": query, "stories": stories}
+        return {"query": query, "mode":"lexical fallback", "stories": stories}
+
+    def similar(self, item_id: int) -> dict:
+        self.refresh_live()
+        row = self.live_articles[item_id]
+        cluster = row["cluster_id"]
+        stories = [self.article(item) for item, value in self.live_articles.items()
+                   if value.get("cluster_id") == cluster]
+        return {"cluster_id": cluster, "stories": stories}
+
+    def clusters_today(self) -> dict:
+        self.refresh_live()
+        groups: dict[str, list[int]] = {}
+        for item, row in self.live_articles.items():
+            groups.setdefault(row["cluster_id"], []).append(item)
+        clusters = [{"id": key, "outlets": len(items), "lead": self.article(items[0]),
+                     "stories": [self.article(item) for item in items]}
+                    for key, items in groups.items() if len(items) > 1]
+        clusters.sort(key=lambda value: (-value["outlets"], value["id"]))
+        return {"clusters": clusters}
 
 
 def make_handler(engine: NewsflowEngine, web_root: Path):
@@ -385,6 +542,12 @@ def make_handler(engine: NewsflowEngine, web_root: Path):
                 if parsed.path == "/api/search":
                     query = params.get("q", [""])[0]
                     self.send_json(engine.search(query))
+                    return
+                if parsed.path == "/api/clusters/today":
+                    self.send_json(engine.clusters_today())
+                    return
+                if parsed.path.startswith("/api/similar/"):
+                    self.send_json(engine.similar(int(parsed.path.rsplit("/", 1)[-1])))
                     return
             except (ValueError, IndexError) as exc:
                 self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)

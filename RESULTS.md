@@ -745,3 +745,18 @@ against the `transformers>=5` that `gliner` requires — was needed. It is not:
 on `transformers` at all. Re-running the arm in the main venv reproduced the isolated
 run's report exactly, so the extra environment was dropped. Do not add
 `spacy-transformers` to `requirements.txt`; it would reintroduce the conflict.
+### Frozen paraphrase-query search benchmark
+
+Protocol and leakage controls are preregistered in `SEARCH_BENCHMARK.md`; the exact
+75-query manifest is `runs/search-benchmark-queries.json`. The first abstract-copy
+diagnostic was discarded before this protocol because it leaked indexed text.
+
+| Search arm | Recall@10 | MRR | Median latency |
+|---|---:|---:|---:|
+| Lexical scan | 0.160 | 0.125 | 940 ms |
+| Nemotron exact retrieval | 0.180 | 0.107 | **43 ms** |
+| Nemotron + frozen 0.8 reranker | **0.200** | **0.173** | 119 ms |
+
+Semantic retrieval finds more targets and is roughly an order of magnitude faster than
+the Python lexical scan, but its lower MRR means retrieval alone is not a clean quality
+win. The frozen reranker corrects that ordering weakness.
