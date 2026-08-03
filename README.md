@@ -58,6 +58,14 @@ retrieval and finally lexical matching if a local service is offline. The signal
 beside each story ranks it against the others in
 that edition and is not a probability.
 
+That search path is benchmarked in [RESULTS.md](RESULTS.md) against the preregistered
+protocol in [SEARCH_BENCHMARK.md](SEARCH_BENCHMARK.md), and the headline figures are
+low on purpose: **Recall@10 0.20 for the reranked arm.** The protocol judges the single
+source article as the only relevant result, so genuinely relevant coverage of the same
+story scores as a miss. Every arm pays that penalty equally, which keeps the comparison
+between them fair while making the absolute numbers a floor rather than an estimate of
+retrieval quality.
+
 ![Recommended stories in a three-column grid, each carrying its own signal number and the
 history item it was matched to](docs/screenshots/stories.jpg)
 

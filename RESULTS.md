@@ -760,3 +760,12 @@ diagnostic was discarded before this protocol because it leaked indexed text.
 Semantic retrieval finds more targets and is roughly an order of magnitude faster than
 the Python lexical scan, but its lower MRR means retrieval alone is not a clean quality
 win. The frozen reranker corrects that ordering weakness.
+
+**Read these as relative, not absolute.** Only the source article counts as relevant, so
+a result that covers the same story from another outlet is scored as a miss — and on a
+65,238-article news catalog with heavy duplication across outlets, that happens often.
+The numbers are therefore a lower bound on retrieval quality, not a measurement of it.
+They are still a fair ranking of the three arms, which is what the benchmark was built
+to decide. Making them absolute would need graded judgments, or crediting any article in
+the same duplicate cluster — the clustering from phase 3 now exists, so the second
+option is the cheaper future correction.

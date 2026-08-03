@@ -1,0 +1,27 @@
+# Normalize text in the repository to LF, regardless of the checkout platform.
+* text=auto
+
+# The Windows launchers must arrive with CRLF. cmd.exe can mis-parse an LF-only
+# batch file, and this repository's entry point is `Start Newsflow.bat`, so a
+# clone or a GitHub zip download has to get working line endings without the
+# cloner needing core.autocrlf set.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Everything the interpreters read stays LF on every platform.
+*.py text eol=lf
+*.sh text eol=lf
+
+# Never touch these: line-ending conversion corrupts them.
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.gif binary
+*.npz binary
+*.npy binary
+*.pt binary
+*.pth binary
+*.parquet binary
+*.zip binary
+*.faiss binary
