@@ -41,7 +41,8 @@ run that produced it. `HF_TOKEN` is read from the environment and never committe
 how the edition was scored](docs/screenshots/feed.jpg)
 
 `Start Newsflow.bat` (or `.\scripts\newsflow.ps1`) loads the trained checkpoint and the
-prepared catalog, then opens `http://127.0.0.1:8080`. It needs the setup and data
+prepared catalog, then opens `http://127.0.0.1:8765`. Port 8080 remains available for
+HAPI FHIR. It needs the setup and data
 pipeline below to have run first. [DEMO.md](DEMO.md) covers the launcher options.
 
 The feed is the measured system: the Nemotron content dual tower fused with the 24-hour
@@ -51,7 +52,11 @@ MIND dev users — one distinct user per profile, and only where that user's cli
 dominated by the profile's categories.
 
 The server is a **standard-library `ThreadingHTTPServer`**,
-not FastAPI or any framework — one process, CPU, localhost, no auth and no persistence.
+not FastAPI or any framework — one process, CPU, localhost, and no account system.
+Feedback remains device-local. The Systems view can submit the single fixed
+`newsflow_live_refresh` Airflow DAG, which fetches RSS, embeds through the JetBot,
+clusters duplicate coverage, hot-reloads the catalog, and verifies the result. The
+bridge cannot accept container names, commands, or shell arguments from the browser.
 The search box uses exact FAISS retrieval over the trained Nemotron projection, then
 the frozen 0.8-weight reranker when its service is available. It falls back to semantic
 retrieval and finally lexical matching if a local service is offline. The signal number

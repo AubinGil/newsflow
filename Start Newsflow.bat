@@ -1,6 +1,6 @@
 @echo off
 REM Open the local Newsflow demo in a browser. Pass extra arguments straight through,
-REM e.g. "Start Newsflow.bat --port 8765" when 8080 is taken.
+REM Port 8765 avoids the local HAPI FHIR service on 8080.
 setlocal
 cd /d "%~dp0"
 
@@ -15,7 +15,11 @@ if not exist ".venv\Scripts\python.exe" (
 echo Starting Newsflow. The first load takes several seconds on CPU.
 echo Close this window or press Ctrl+C to stop the server.
 echo.
-".venv\Scripts\python.exe" -m src.serve.local %*
+if "%~1"=="" (
+  ".venv\Scripts\python.exe" -m src.serve.local --port 8765
+) else (
+  ".venv\Scripts\python.exe" -m src.serve.local %*
+)
 
 if errorlevel 1 (
     echo.

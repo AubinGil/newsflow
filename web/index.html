@@ -3,77 +3,171 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore personalized news recommendations from the Newsflow research system.">
-  <title>Newsflow — Your signal desk</title>
+  <meta name="description" content="A hands-on intelligence lab for the NewsFlow recommender system.">
+  <meta property="og:title" content="NewsFlow Intelligence Lab">
+  <meta property="og:description" content="Inspect, challenge, and orchestrate a real local news recommender.">
+  <meta property="og:image" content="http://127.0.0.1:8765/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="NewsFlow Intelligence Lab">
+  <meta name="twitter:description" content="Inspect, challenge, and orchestrate a real local news recommender.">
+  <meta name="twitter:image" content="http://127.0.0.1:8765/og.png">
+  <title>NewsFlow Intelligence Lab</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <header class="masthead">
-    <a class="brand" href="/" aria-label="Newsflow home"><span>NEWS</span><i></i><span>FLOW</span></a>
-    <form class="search" id="search-form" role="search">
-      <label class="sr-only" for="search-input">Search articles</label>
-      <input id="search-input" type="search" autocomplete="off" placeholder="Search the catalog" required>
-      <button type="submit">Find stories <span aria-hidden="true">↗</span></button>
-    </form>
-    <div class="system-state"><span class="pulse" aria-hidden="true"></span><span id="catalog-state">Loading signal…</span></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="NewsFlow Intelligence Lab">
+      <span class="brand-mark">NF</span>
+      <span><strong>NewsFlow</strong><small>Intelligence Lab</small></span>
+    </a>
+    <nav aria-label="Workspace views">
+      <button class="nav-button active" data-view="feed" type="button">Live desk</button>
+      <button class="nav-button" data-view="lab" type="button">Experiment</button>
+      <button class="nav-button" data-view="evidence" type="button">Evidence</button>
+      <button class="nav-button" data-view="systems" type="button">Systems</button>
+    </nav>
+    <div class="system-state"><span class="pulse" aria-hidden="true"></span><span id="catalog-state">Connecting</span></div>
   </header>
 
   <main>
-    <section class="intro" aria-labelledby="page-title">
-      <div>
-        <p class="eyebrow">Personalized news, with receipts</p>
-        <h1 id="page-title">Your signal<br><em>desk.</em></h1>
-      </div>
-      <p class="intro-copy">Choose a reading profile. Newsflow traces every recommendation back to a recent story, then balances your interests with what is moving now.</p>
-    </section>
-
-    <section class="profiles" aria-labelledby="profiles-heading">
-      <div class="section-label">
-        <span id="profiles-heading">Reading profile</span>
-        <span>Switch perspective</span>
-      </div>
-      <div class="profile-list" id="profile-list" role="list"></div>
-    </section>
-
-    <section id="feed-view" aria-live="polite" aria-busy="true">
-      <div class="feed-heading">
+    <section class="view active" id="view-feed">
+      <header class="hero">
         <div>
-          <p class="eyebrow" id="feed-kicker">Today’s edition</p>
-          <h2 id="feed-title">Reading the signal</h2>
+          <p class="eyebrow">Decision support, not another infinite scroll</p>
+          <h1>Your news.<br><em>Inspectable.</em></h1>
         </div>
-        <button class="quiet-button" id="reset-search" type="button" hidden>Back to your feed</button>
-      </div>
+        <div class="hero-copy">
+          <p>NewsFlow turns a reader's recent history into a ranked briefing—and shows the evidence behind every recommendation.</p>
+          <form class="search" id="search-form" role="search">
+            <label class="sr-only" for="search-input">Search the article catalog</label>
+            <input id="search-input" type="search" autocomplete="off" placeholder="Search 65,000+ stories" required>
+            <button type="submit">Search <span aria-hidden="true">↗</span></button>
+          </form>
+        </div>
+      </header>
 
-      <div class="lead-layout">
-        <article class="lead-card loading-card" id="lead-story"></article>
-        <aside class="reading-trail" aria-labelledby="trail-title">
-          <div class="section-label"><span id="trail-title">Reading trail</span><span>Most recent</span></div>
-          <div id="history-list"></div>
-          <div class="method-note">
-            <span>How this edition is made</span>
-            <p>Personal relevance carries 90% of the score. A 24-hour popularity signal carries the remaining 10%. The signal number ranks each story against the others in this edition; it is not a probability.</p>
-          </div>
+      <section class="profile-dock" aria-labelledby="profiles-heading">
+        <div class="section-label"><span id="profiles-heading">Reader lens</span><span>Real MIND dev histories</span></div>
+        <div class="profile-list" id="profile-list" role="list"></div>
+      </section>
+
+      <section id="feed-view" aria-live="polite" aria-busy="true">
+        <div class="feed-heading">
+          <div><p class="eyebrow" id="feed-kicker">Personalized briefing</p><h2 id="feed-title">Reading the signal</h2></div>
+          <button class="text-button" id="reset-search" type="button" hidden>Back to briefing</button>
+        </div>
+        <div class="desk-grid">
+          <article class="lead-card loading-card" id="lead-story"></article>
+          <aside class="reader-context">
+            <div class="section-label"><span>Reading DNA</span><span>Last 5 clicks</span></div>
+            <div id="history-list"></div>
+            <button class="lab-callout" type="button" data-open-lab>
+              <span>Challenge the ranking</span>
+              <strong>Open A/B Lab →</strong>
+            </button>
+          </aside>
+        </div>
+        <div class="story-grid" id="story-grid"></div>
+        <div class="empty-state" id="empty-state" hidden><p>No stories matched that search.</p><button type="button" class="text-button">Return to your briefing</button></div>
+      </section>
+
+      <section class="wire" aria-labelledby="wire-title">
+        <div class="feed-heading"><div><p class="eyebrow">Same event, different desks</p><h2 id="wire-title">The wire</h2></div></div>
+        <div id="cluster-list" class="cluster-list"></div>
+      </section>
+    </section>
+
+    <section class="view" id="view-lab">
+      <header class="page-header">
+        <p class="eyebrow">Counterfactual ranking lab</p>
+        <h1>What changes<br><em>the feed?</em></h1>
+        <p>Compare NewsFlow's frozen 90/10 recipe against a live variant using the same reader and candidates. These controls recompute the ranking on the model—not in the browser.</p>
+      </header>
+
+      <div class="experiment-layout">
+        <aside class="experiment-console">
+          <div class="console-head"><span>Variant controls</span><span class="live-dot">LIVE MODEL</span></div>
+          <label for="popularity-control"><span>Popularity prior</span><output id="popularity-value">10%</output></label>
+          <input id="popularity-control" type="range" min="0" max="50" step="5" value="10">
+          <p>How much the last 24 hours of audience activity can move a story.</p>
+          <label for="diversity-control"><span>Max stories / category</span><output id="diversity-value">4</output></label>
+          <input id="diversity-control" type="range" min="1" max="8" step="1" value="4">
+          <p>A hard editorial guardrail. Lower values force a broader briefing.</p>
+          <button class="run-button" id="run-experiment" type="button">Run comparison <span>↗</span></button>
+          <button class="reset-button" id="reset-experiment" type="button">Restore frozen recipe</button>
+          <div class="recipe-note"><strong>Control</strong><span>90% neural affinity</span><span>10% popularity</span><span>4/category cap</span></div>
         </aside>
-      </div>
 
-      <div class="story-grid" id="story-grid"></div>
-      <div class="empty-state" id="empty-state" hidden>
-        <p>No stories matched that search.</p>
-        <button type="button" class="quiet-button">Return to your feed</button>
+        <div class="experiment-results">
+          <div class="metric-strip" id="experiment-metrics">
+            <div><span>Overlap @10</span><strong>—</strong><small>shared stories</small></div>
+            <div><span>Stories changed</span><strong>—</strong><small>inside top 10</small></div>
+            <div><span>Mean rank shift</span><strong>—</strong><small>shared items</small></div>
+            <div><span>Category breadth</span><strong>—</strong><small>variant / control</small></div>
+          </div>
+          <div class="comparison-grid">
+            <section><div class="comparison-title"><span>A</span><div><strong>Frozen control</strong><small>Validated 90/10 recipe</small></div></div><ol id="control-ranking" class="ranking-list"></ol></section>
+            <section><div class="comparison-title variant"><span>B</span><div><strong>Your variant</strong><small id="variant-label">Waiting to run</small></div></div><ol id="variant-ranking" class="ranking-list"></ol></section>
+          </div>
+        </div>
       </div>
     </section>
-    <section class="cluster-desk" id="cluster-desk" aria-labelledby="cluster-title">
-      <div class="feed-heading">
-        <div><p class="eyebrow">Same event, different desks</p><h2 id="cluster-title">The wire</h2></div>
+
+    <section class="view" id="view-evidence">
+      <header class="page-header">
+        <p class="eyebrow">Model card, with the uncomfortable results included</p>
+        <h1>Proof before<br><em>preference.</em></h1>
+        <p>NewsFlow promotes changes only when they survive full-catalog evaluation. The rejected experiments matter as much as the winner.</p>
+      </header>
+      <div class="evidence-grid">
+        <article class="result-card winner"><span>Selected system</span><strong>.6402</strong><h3>AUC</h3><p>Hard-negative SASRec + Nemotron content vectors + frozen 10% popularity prior.</p></article>
+        <article class="result-card"><span>Ranking quality</span><strong>.2982</strong><h3>MRR</h3><p>Measured over the full MIND dev evaluation, not a hand-picked demo query.</p></article>
+        <article class="result-card"><span>Top-10 utility</span><strong>.3922</strong><h3>nDCG@10</h3><p>The selected recipe rewards relevant items near the top of each ranked list.</p></article>
+        <article class="result-card lift"><span>Nemotron lift</span><strong>+37.5%</strong><h3>Recall@10</h3><p>Raw full-catalog recall improvement over the BGE content-vector baseline.</p></article>
       </div>
-      <div id="cluster-list" class="cluster-list"></div>
+      <div class="decision-table">
+        <div class="decision-head"><span>Experiment</span><span>Outcome</span><span>Decision</span></div>
+        <div><strong>Exact FAISS retrieval</strong><span>42,811 QPS · exact overlap 1.0</span><em class="accepted">SHIPPED</em></div>
+        <div><strong>24h popularity blend</strong><span>+24.1% Recall@10 · +21.8% nDCG</span><em class="accepted">SHIPPED</em></div>
+        <div><strong>MiniLM cross-encoder</strong><span>−60% Recall@10 · +42.7ms</span><em class="rejected">REJECTED</em></div>
+        <div><strong>Generic relevance reranker</strong><span>Useful for search, not preference ranking</span><em class="rejected">NOT PROMOTED</em></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-systems">
+      <header class="page-header">
+        <p class="eyebrow">Local edge intelligence</p>
+        <h1>The machine<br><em>behind it.</em></h1>
+        <p>The recommendation experience stays local. Search calls the quality-neutral JetBot reranker; the heavier Gemma model remains available as a swappable reasoning profile.</p>
+      </header>
+      <div class="system-map">
+        <article><span class="node-state online">RESIDENT</span><h3>OCR</h3><p>JetBot intake lane</p><small>Always available</small></article>
+        <div class="connector">→</div>
+        <article><span class="node-state swap">SWAP PAIR</span><h3>Embed ↔ Rerank</h3><p>Nemotron retrieval services</p><small>Queued · auto-restore</small></article>
+        <div class="connector">→</div>
+        <article><span class="node-state local">LOCAL</span><h3>NewsFlow</h3><p>SASRec + FAISS + live wire</p><small>Explainable ranking</small></article>
+        <div class="connector">↔</div>
+        <article><span class="node-state standby">STANDBY</span><h3>Gemma 4 E2B</h3><p>Heavy reasoning profile</p><small>llama-server :11437</small></article>
+      </div>
+      <section class="pipeline-control" aria-labelledby="pipeline-title">
+        <div>
+          <p class="eyebrow">Airflow pipeline</p>
+          <h2 id="pipeline-title">Refresh the live wire</h2>
+          <p>Airflow fetches ten RSS sources, embeds new stories through the edge service, clusters duplicate coverage, hot-reloads NewsFlow, and verifies the resulting catalog.</p>
+          <button class="run-button pipeline-run" id="trigger-newsflow-refresh" type="button">Run through Airflow <span>↗</span></button>
+          <a class="airflow-link" href="http://127.0.0.1:8089" target="_blank" rel="noreferrer">Open Airflow control room ↗</a>
+        </div>
+        <div class="job-board">
+          <div class="section-label"><span>Local job lane</span><span>Last 10</span></div>
+          <div id="job-list"><p class="cluster-empty">No pipeline runs in this session.</p></div>
+        </div>
+      </section>
+      <p class="systems-note">Only the fixed <strong>newsflow_live_refresh</strong> DAG can be submitted here. The browser cannot supply container names, commands, or shell arguments; interactive JetBot model swaps remain outside Airflow.</p>
     </section>
   </main>
 
-  <footer>
-    <span>Newsflow / MIND-small research demo</span>
-    <span>Recommendations are experimental, not editorial judgments.</span>
-  </footer>
+  <footer><span>NewsFlow / Aubin + Sol</span><span>Research recommender · explanations are evidence, not guarantees</span></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/app.js" defer></script>
 </body>
 </html>

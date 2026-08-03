@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import math
+import os
 import re
+import subprocess
 import sys
 import threading
+import uuid
 import webbrowser
 from collections import Counter
 from datetime import datetime, timedelta
@@ -37,6 +41,15 @@ PROFILE_TARGETS = [
 MIN_TARGET_CLICKS = 3
 RELEVANCE_FLOOR = 55
 RELEVANCE_CEILING = 99
+AIRFLOW_DAG_ID = "newsflow_live_refresh"
+AIRFLOW_CONTAINER = os.environ.get(
+    "NEWSFLOW_AIRFLOW_CONTAINER",
+    "clinical-fhir-airflow-airflow-api-server-1",
+)
+NEWSFLOW_EMBED_URL = os.environ.get(
+    "NEWSFLOW_EMBED_URL",
+    "http://100.126.229.13:8093/embed",
+)
 
 
 def behavior_path(split: str) -> Path:
@@ -362,7 +375,17 @@ class NewsflowEngine:
             "model": "SASRec content + 24h signal",
         }
 
-    def feed(self, profile_id: int, limit: int = 13) -> dict:
+    def feed(
+        self,
+        profile_id: int,
+        limit: int = 13,
+        popularity_weight: float = 0.1,
+        category_cap: int = 4,
+    ) -> dict:
+        if not 0 <= popularity_weight <= 0.5:
+            raise ValueError("popularity must be between 0 and 0.5")
+        if not 1 <= category_cap <= limit:
+            raise ValueError(f"category_cap must be between 1 and {limit}")
         self.refresh_live()
         profile = self.profiles[profile_id % len(self.profiles)]
         history = profile["history"][-self.model.max_len :]
@@ -371,7 +394,7 @@ class NewsflowEngine:
         with torch.inference_mode():
             user = self.model.encode_user(inputs)[:, -1].float()
             neural = standardize((user @ self.item_vectors.T)[0])
-            scores = 0.9 * neural + 0.1 * self.popularity
+            scores = (1 - popularity_weight) * neural + popularity_weight * self.popularity
             scores[0] = -torch.inf
             scores[torch.tensor(history, device=self.device)] = -torch.inf
             historical = [(float(scores[item]), int(item)) for item in
@@ -399,7 +422,7 @@ class NewsflowEngine:
             cluster = self.live_articles.get(item, {}).get("cluster_id")
             if cluster and cluster in seen_clusters:
                 continue
-            if category_counts[category] >= 4:
+            if category_counts[category] >= category_cap:
                 continue
             chosen.append(item)
             if cluster: seen_clusters.add(cluster)
@@ -416,7 +439,46 @@ class NewsflowEngine:
             similarity = torch.mv(self.item_vectors[history_tensor], vector).argmax().item()
             because = self.article(history[similarity])["title"]
             stories.append(self.article(item, f"Because you read “{because}”", relevance, value))
-        return {"profile": self.public_profile(profile), "stories": stories}
+        return {
+            "profile": self.public_profile(profile),
+            "stories": stories,
+            "experiment": {
+                "popularity_weight": popularity_weight,
+                "category_cap": category_cap,
+                "live_weight": 0.2,
+            },
+        }
+
+    def compare(self, profile_id: int, popularity_weight: float, category_cap: int) -> dict:
+        """Compare an experimental ranking with the frozen production recipe."""
+        control = self.feed(profile_id, popularity_weight=0.1, category_cap=4)
+        variant = self.feed(
+            profile_id,
+            popularity_weight=popularity_weight,
+            category_cap=category_cap,
+        )
+        control_ids = [story["id"] for story in control["stories"]]
+        variant_ids = [story["id"] for story in variant["stories"]]
+        control_rank = {item: rank for rank, item in enumerate(control_ids, 1)}
+        variant_rank = {item: rank for rank, item in enumerate(variant_ids, 1)}
+        shared = set(control_ids) & set(variant_ids)
+        overlap_at_10 = len(set(control_ids[:10]) & set(variant_ids[:10]))
+        comparison_size = min(10, len(control_ids), len(variant_ids))
+        mean_rank_shift = (
+            sum(abs(control_rank[item] - variant_rank[item]) for item in shared) / len(shared)
+            if shared else 0
+        )
+        return {
+            "control": control,
+            "variant": variant,
+            "metrics": {
+                "overlap_at_10": overlap_at_10,
+                "changed_at_10": comparison_size - overlap_at_10,
+                "mean_rank_shift": round(mean_rank_shift, 2),
+                "control_categories": len({story["category"] for story in control["stories"][:10]}),
+                "variant_categories": len({story["category"] for story in variant["stories"][:10]}),
+            },
+        }
 
     def search(self, query: str, limit: int = 20) -> dict:
         self.refresh_live()
@@ -509,7 +571,111 @@ class NewsflowEngine:
         return {"clusters": clusters}
 
 
-def make_handler(engine: NewsflowEngine, web_root: Path):
+class NewsflowJobs:
+    """Run a tiny, immutable command allow-list behind the local demo."""
+
+    def __init__(self, engine: NewsflowEngine) -> None:
+        self.engine = engine
+        self._lock = threading.RLock()
+        self._executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=1,
+            thread_name_prefix="newsflow-job",
+        )
+        self._jobs: dict[str, dict] = {}
+
+    def start(self, name: str) -> dict:
+        if name != "rss_refresh":
+            raise ValueError("unknown job")
+        with self._lock:
+            active = next(
+                (job for job in self._jobs.values() if job["name"] == name and job["status"] in {"queued", "running"}),
+                None,
+            )
+            if active:
+                return dict(active)
+            job_id = uuid.uuid4().hex[:12]
+            job = {
+                "id": job_id,
+                "name": name,
+                "status": "queued",
+                "created_at": datetime.now().astimezone().isoformat(),
+                "finished_at": None,
+                "summary": "Waiting for the local pipeline lane.",
+            }
+            self._jobs[job_id] = job
+            self._executor.submit(self._run, job_id)
+            return dict(job)
+
+    def _run(self, job_id: str) -> None:
+        with self._lock:
+            self._jobs[job_id]["status"] = "running"
+            self._jobs[job_id]["summary"] = "Fetching, embedding, and clustering the live wire."
+        try:
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "src.ingest.rss",
+                    "--embed-url",
+                    NEWSFLOW_EMBED_URL,
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=1800,
+                check=False,
+            )
+            if result.returncode:
+                tail = (result.stderr or result.stdout or "ingestion failed").strip().splitlines()[-1]
+                raise RuntimeError(tail)
+            self.engine.refresh_live(force=True)
+            report_path = ROOT / "runs" / "live-ingest-smoke.json"
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            summary = (
+                f"{report.get('catalog_size', len(self.engine.live_articles))} live stories; "
+                f"{report.get('added', 0)} new."
+            )
+            status = "succeeded"
+        except Exception as exc:
+            status, summary = "failed", str(exc)
+        with self._lock:
+            self._jobs[job_id].update(
+                status=status,
+                summary=summary,
+                finished_at=datetime.now().astimezone().isoformat(),
+            )
+
+    def get(self, job_id: str) -> dict:
+        with self._lock:
+            if job_id not in self._jobs:
+                raise KeyError(job_id)
+            return dict(self._jobs[job_id])
+
+    def recent(self) -> list[dict]:
+        with self._lock:
+            return [dict(job) for job in reversed(list(self._jobs.values())[-10:])]
+
+
+def trigger_airflow_refresh() -> dict:
+    """Trigger one fixed DAG; no container name, command, or arguments come from the request."""
+    result = subprocess.run(
+        [
+            "docker", "exec", AIRFLOW_CONTAINER, "airflow", "dags", "trigger",
+            AIRFLOW_DAG_ID, "--output", "json",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if result.returncode:
+        raise RuntimeError((result.stderr or result.stdout or "Airflow trigger failed").strip())
+    return {"status": "submitted", "dag_id": AIRFLOW_DAG_ID}
+
+
+def make_handler(engine: NewsflowEngine, web_root: Path, jobs: NewsflowJobs | None = None):
+    jobs = jobs or NewsflowJobs(engine)
+
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -525,6 +691,15 @@ def make_handler(engine: NewsflowEngine, web_root: Path):
             self.end_headers()
             self.wfile.write(body)
 
+        def orchestration_allowed(self) -> bool:
+            if self.headers.get("X-NewsFlow-Orchestrator") == "airflow":
+                return True
+            origin = self.headers.get("Origin", "")
+            if not origin:
+                return False
+            parsed = urlparse(origin)
+            return parsed.hostname in {"127.0.0.1", "localhost"} and parsed.port == self.server.server_port
+
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             params = parse_qs(parsed.query)
@@ -537,7 +712,15 @@ def make_handler(engine: NewsflowEngine, web_root: Path):
                     return
                 if parsed.path == "/api/feed":
                     profile_id = int(params.get("profile", ["0"])[0])
-                    self.send_json(engine.feed(profile_id))
+                    popularity = float(params.get("popularity", ["0.1"])[0])
+                    category_cap = int(params.get("category_cap", ["4"])[0])
+                    self.send_json(engine.feed(profile_id, popularity_weight=popularity, category_cap=category_cap))
+                    return
+                if parsed.path == "/api/compare":
+                    profile_id = int(params.get("profile", ["0"])[0])
+                    popularity = float(params.get("popularity", ["0.1"])[0])
+                    category_cap = int(params.get("category_cap", ["4"])[0])
+                    self.send_json(engine.compare(profile_id, popularity, category_cap))
                     return
                 if parsed.path == "/api/search":
                     query = params.get("q", [""])[0]
@@ -545,6 +728,12 @@ def make_handler(engine: NewsflowEngine, web_root: Path):
                     return
                 if parsed.path == "/api/clusters/today":
                     self.send_json(engine.clusters_today())
+                    return
+                if parsed.path == "/api/jobs":
+                    self.send_json({"jobs": jobs.recent()})
+                    return
+                if parsed.path.startswith("/api/jobs/"):
+                    self.send_json(jobs.get(parsed.path.rsplit("/", 1)[-1]))
                     return
                 if parsed.path.startswith("/api/similar/"):
                     self.send_json(engine.similar(int(parsed.path.rsplit("/", 1)[-1])))
@@ -560,13 +749,35 @@ def make_handler(engine: NewsflowEngine, web_root: Path):
             if target is None:
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
-            mime = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}.get(target.suffix, "application/octet-stream")
+            mime = {
+                ".html": "text/html",
+                ".css": "text/css",
+                ".js": "text/javascript",
+                ".png": "image/png",
+            }.get(target.suffix, "application/octet-stream")
             body = target.read_bytes()
             self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", f"{mime}; charset=utf-8")
+            content_type = f"{mime}; charset=utf-8" if target.suffix in {".html", ".css", ".js"} else mime
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_POST(self) -> None:
+            parsed = urlparse(self.path)
+            if not self.orchestration_allowed():
+                self.send_json({"error": "orchestration request rejected"}, HTTPStatus.FORBIDDEN)
+                return
+            try:
+                if parsed.path == "/api/jobs/rss_refresh":
+                    self.send_json(jobs.start("rss_refresh"), HTTPStatus.ACCEPTED)
+                    return
+                if parsed.path == "/api/airflow/newsflow_live_refresh":
+                    self.send_json(trigger_airflow_refresh(), HTTPStatus.ACCEPTED)
+                    return
+                self.send_json({"error": "unknown action"}, HTTPStatus.NOT_FOUND)
+            except (OSError, RuntimeError, ValueError) as exc:
+                self.send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
     return Handler
 
@@ -582,7 +793,8 @@ def main() -> None:
     checkpoint = args.checkpoint or default_checkpoint()
     print(f"Loading Newsflow from {checkpoint} ...", flush=True)
     engine = NewsflowEngine(checkpoint, args.device)
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(engine, ROOT / "web"))
+    jobs = NewsflowJobs(engine)
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(engine, ROOT / "web", jobs))
     url = f"http://{args.host}:{args.port}"
     print(f"Newsflow is ready at {url}", flush=True)
     if not args.no_browser:

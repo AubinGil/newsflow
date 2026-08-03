@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "fetched": 363,
-  "added": 38,
+  "fetched": 364,
+  "added": 0,
   "pruned": 0,
-  "catalog_size": 400,
+  "catalog_size": 541,
   "sources": [
     "Al Jazeera \u2013 Breaking News, World News and Video from Al Jazeera",
     "Ars Technica - All content",
@@ -19,5 +19,5 @@
   "source_count": 10,
   "retention_hours": 48,
   "model": "nvidia/Nemotron-3-Embed-1B-BF16",
-  "generated_at": "2026-08-03T12:15:29.287899+00:00"
+  "generated_at": "2026-08-03T23:20:45.527581+00:00"
 }
