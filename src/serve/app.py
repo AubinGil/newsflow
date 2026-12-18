@@ -31,6 +31,12 @@ from train import load_content  # noqa: E402
 
 TIME_FORMAT = "%m/%d/%Y %I:%M:%S %p"
 TOKEN_RE = re.compile(r"[a-z0-9]+")
+CYBER_QUERY = re.compile(r"\bcyber[\s-]?security\b", re.I)
+CYBER_TERMS = re.compile(
+    r"\b(?:cyber\w+|cyber[- ]security|data breaches?|data breach|hackers?|hacking|"
+    r"malware|ransomware|phishing|spyware|botnets?|zero[- ]day|"
+    r"security (?:flaws?|patches?)|vulnerabilit(?:y|ies)\b.*\b(?:attackers?|exploit\w*))\b", re.I
+)
 PROFILE_TARGETS = [
     ("World watcher", {"news"}),
     ("Sports desk", {"sports"}),
@@ -323,6 +329,7 @@ class NewsflowEngine:
             row = self.live_articles[item_id]
             result = {"id": item_id, "news_id": row["news_id"], "category": "Live",
                       "subcategory": row["source"], "title": row["title"],
+                      "first_seen": row.get("first_seen"),
                       "abstract": strip_duplicate_abstract(row["title"], row["abstract"]),
                       "url": row["url"]}
             if reason: result["reason"] = reason
@@ -338,7 +345,8 @@ class NewsflowEngine:
             "subcategory": str(row.subcategory).replace("_", " ").title(),
             "title": str(row.title),
             "abstract": abstract,
-            "url": "" if pd.isna(row.url) else str(row.url),
+            # The MIND corpus provides excerpts, not usable publisher URLs.
+            "url": "",
         }
         if reason:
             result["reason"] = reason
@@ -372,6 +380,7 @@ class NewsflowEngine:
             "profiles": [self.public_profile(profile) for profile in self.profiles],
             "catalog_size": len(self.articles) + len(self.live_articles),
             "live_size": len(self.live_articles),
+            "last_seen": max((row["first_seen"] for row in self.live_articles.values()), default=None),
             "model": "SASRec content + 24h signal",
         }
 
@@ -479,6 +488,26 @@ class NewsflowEngine:
                 "variant_categories": len({story["category"] for story in variant["stories"][:10]}),
             },
         }
+
+    def publisher_search(self, query: str, limit: int = 20) -> dict:
+        """Search the RSS catalog independently of the historical research index."""
+        self.refresh_live()
+        cyber = bool(CYBER_QUERY.search(query))
+        terms = set(TOKEN_RE.findall(CYBER_QUERY.sub(" ", query).lower()))
+        matches = []
+        if terms or cyber:
+            for item, row in self.live_articles.items():
+                if urlparse(row.get("url") or "").scheme not in {"http", "https"}:
+                    continue
+                title = row["title"].lower()
+                text = f"{title} {row.get('abstract', '')} {row['source']}".lower()
+                if cyber and not CYBER_TERMS.search(text):
+                    continue
+                if terms.issubset(TOKEN_RE.findall(text)):
+                    matches.append((query.lower() in title, row["first_seen"], item))
+        matches.sort(reverse=True)
+        return {"query": query, "mode": "publishers",
+                "stories": [self.article(item) for _, _, item in matches[:limit]]}
 
     def search(self, query: str, limit: int = 20) -> dict:
         self.refresh_live()
@@ -724,7 +753,10 @@ def make_handler(engine: NewsflowEngine, web_root: Path, jobs: NewsflowJobs | No
                     return
                 if parsed.path == "/api/search":
                     query = params.get("q", [""])[0]
-                    self.send_json(engine.search(query))
+                    if params.get("scope") == ["publishers"]:
+                        self.send_json(engine.publisher_search(query))
+                    else:
+                        self.send_json(engine.search(query))
                     return
                 if parsed.path == "/api/clusters/today":
                     self.send_json(engine.clusters_today())
@@ -754,6 +786,7 @@ def make_handler(engine: NewsflowEngine, web_root: Path, jobs: NewsflowJobs | No
                 ".css": "text/css",
                 ".js": "text/javascript",
                 ".png": "image/png",
+                ".svg": "image/svg+xml",
             }.get(target.suffix, "application/octet-stream")
             body = target.read_bytes()
             self.send_response(HTTPStatus.OK)

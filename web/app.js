@@ -1,291 +1,130 @@
-const state = { profiles: [], activeProfile: 0, searching: false, feedback: loadFeedback() };
 const $ = selector => document.querySelector(selector);
-const profileList = $('#profile-list');
-const leadStory = $('#lead-story');
-const storyGrid = $('#story-grid');
-const historyList = $('#history-list');
-const feedTitle = $('#feed-title');
-const feedKicker = $('#feed-kicker');
-const resetSearch = $('#reset-search');
-const emptyState = $('#empty-state');
-const clusterList = $('#cluster-list');
-let toastTimer;
+const content = $('#content');
+const reader = $('select');
+let page, requestId = 0, timer;
+let saved = [];
+try { saved = JSON.parse(localStorage.getItem('newsflow-saved') || '[]'); } catch {}
+const stories = new Map();
+const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const date = stamp => new Date(stamp).toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'});
 
-async function request(path) {
-  const response = await fetch(path);
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error || 'The signal could not be loaded.');
-  return payload;
+async function get(path) {
+  const response = await fetch('/api/' + path);
+  if (!response.ok) throw Error('Unavailable');
+  return response.json();
 }
 
-async function post(path) {
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{}'
+function source(story) {
+  if (story.category !== 'Live') return story.category + ' archive';
+  const name = story.subcategory;
+  if (name === 'Just In') return new URL(story.url).hostname.replace(/^www\./, '');
+  return name.includes('The Guardian') ? 'The Guardian' : name.split(/ – | \|| Topics:/)[0];
+}
+
+function link(story) {
+  if (story.category !== 'Live' || !/^https?:\/\//i.test(story.url)) return escape(story.title);
+  return `<a href="${escape(story.url)}" target="_blank" rel="noopener noreferrer">${escape(story.title)}</a>`;
+}
+
+function bookmark(story) {
+  stories.set(story.news_id, story);
+  const on = saved.some(item => item.news_id === story.news_id);
+  return `<button class="save" data-id="${escape(story.news_id)}" aria-pressed="${on}" aria-label="Save story" title="${on ? 'Remove from saved' : 'Save story'}"><svg width="21" height="21" viewBox="0 0 24 24"><path d="M5 4Q5 3 6 3H18Q19 3 19 4V21L12 16L5 21Z"/></svg></button>`;
+}
+
+function card(story, group = []) {
+  const outlets = [...new Set(group.map(source))];
+  const meta = outlets.length ? outlets.slice(0,2).join('  +  ') + (outlets.length > 2 ? '  +' + (outlets.length-2) : '')
+    : source(story) + (story.first_seen ? ' · ' + date(story.first_seen) : '');
+  const coverage = outlets.length ? `<details><summary>Compare ${outlets.length} sources</summary>
+    ${group.map(item => `<div class="report"><b>${escape(source(item))}</b>${link(item)}</div>`).join('')}</details>` : '';
+  return `<article><div class="meta">${escape(meta)}${bookmark(story)}</div>
+    <h2>${link(story)}</h2>
+    ${story.abstract ? '<p>' + escape(story.abstract) + '</p>' : ''}
+    ${story.category !== 'Live' ? `<p class="archive">${story.abstract ? 'Archive excerpt only' : 'Archived headline only'} · <a href="https://www.google.com/search?q=${encodeURIComponent(story.title)}" target="_blank" rel="noopener noreferrer">Search the web for this headline ↗</a></p>` : ''}
+    ${story.reason ? '<details><summary>Why this story?</summary><p>' + escape(story.reason) + '</p></details>' : ''}
+    ${coverage}</article>`;
+}
+
+function renderTop(clusters) {
+  const groups = clusters.filter(c => new Set(c.stories.map(source)).size > 1);
+  if (!groups.length) return '<p>No overlapping coverage yet. Try For you for individual stories.</p>';
+  const [lead, ...rest] = groups;
+  const item = c => card(c.lead, c.stories);
+  const art = /hormuz|tanker|shipping/i.test(lead.lead.title) ? '<div class="illustration" aria-hidden="true"></div>' : '';
+  return `<div class="front"><div class="feature">${art}${item(lead)}</div>
+    <aside>${rest.slice(0,3).map(item).join('')}</aside></div>
+    ${rest.length > 3 ? '<h3>More coverage</h3><div class="grid">' + rest.slice(3).map(item).join('') + '</div>' : ''}`;
+}
+
+async function show(next, query = '', archive = false) {
+  const id = ++requestId;
+  page = next;
+  document.querySelectorAll('nav button').forEach(button => {
+    if (button.dataset.page === page) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
   });
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error || 'The pipeline could not be submitted.');
-  return payload;
-}
-
-function escapeHtml(value = '') {
-  return String(value).replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
-}
-
-function loadFeedback() {
-  try { return JSON.parse(localStorage.getItem('newsflow-feedback') || '{}'); }
-  catch { return {}; }
-}
-
-function showToast(message) {
-  const toast = $('#toast');
-  toast.textContent = message;
-  toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
-}
-
-function storyLink(story, label = 'Read original') {
-  if (!story.url) return '';
-  return `<a class="story-link" href="${escapeHtml(story.url)}" target="_blank" rel="noreferrer">${label} <span aria-hidden="true">↗</span></a>`;
-}
-
-function signalBadge(story, label = '') {
-  const title = story.score === undefined ? '' : ` title="Blended score ${story.score}; relative to this candidate set"`;
-  return `<span class="relevance"${title}>${story.relevance}${label}</span>`;
-}
-
-function feedbackButtons(story) {
-  const current = state.feedback[story.id];
-  return `<div class="feedback" data-story="${story.id}" aria-label="Private local feedback">
-    <button class="${current === 'useful' ? 'selected' : ''}" data-feedback="useful" type="button">Useful</button>
-    <button class="${current === 'less' ? 'selected' : ''}" data-feedback="less" type="button">Less like this</button>
-  </div>`;
-}
-
-function renderLead(story) {
-  leadStory.classList.remove('loading-card');
-  leadStory.classList.toggle('compact', !story.abstract);
-  leadStory.innerHTML = `
-    <div class="signal-rail" style="transform:scaleY(${story.relevance / 100})" aria-hidden="true"></div>
-    <div class="lead-content">
-      <div>
-        <div class="story-meta"><span>${escapeHtml(story.category)} / ${escapeHtml(story.subcategory)}</span>${signalBadge(story, ' signal')}</div>
-        <h3>${escapeHtml(story.title)}</h3>
-        ${story.abstract ? `<p class="abstract">${escapeHtml(story.abstract)}</p>` : ''}
-      </div>
-      <div><p class="story-reason">${escapeHtml(story.reason)}</p>${storyLink(story, 'Open lead story')}${feedbackButtons(story)}</div>
-    </div>`;
-}
-
-function renderStories(stories) {
-  if (!stories.length) {
-    leadStory.hidden = true;
-    storyGrid.innerHTML = '';
-    emptyState.hidden = false;
-    return;
-  }
-  leadStory.hidden = false;
-  emptyState.hidden = true;
-  renderLead(stories[0]);
-  storyGrid.innerHTML = stories.slice(1).map(story => `
-    <article class="story-card">
-      <div class="signal-rail" style="transform:scaleY(${story.relevance / 100})" aria-hidden="true"></div>
-      <div class="story-meta"><span>${escapeHtml(story.category)}</span>${signalBadge(story)}</div>
-      <h3>${escapeHtml(story.title)}</h3>
-      ${story.abstract ? `<p class="abstract">${escapeHtml(story.abstract)}</p>` : ''}
-      <p class="story-reason">${escapeHtml(story.reason)}</p>
-      ${feedbackButtons(story)}
-      ${storyLink(story)}
-    </article>`).join('');
-}
-
-function renderHistory(profile) {
-  historyList.innerHTML = profile.history.map(story => `
-    <div class="history-item"><span>${escapeHtml(story.category)}</span><p>${escapeHtml(story.title)}</p></div>`).join('');
-}
-
-function renderProfiles() {
-  profileList.innerHTML = state.profiles.map(profile => {
-    const origin = profile.matched ? `Mined from MIND dev reader ${profile.source}` : `Stand-in reader: ${profile.source}`;
-    return `<button class="profile-button ${profile.id === state.activeProfile ? 'active' : ''}" type="button" data-profile="${profile.id}" role="listitem" aria-pressed="${profile.id === state.activeProfile}" title="${escapeHtml(origin)}">
-      <strong>${escapeHtml(profile.name)}${profile.matched ? '' : ' *'}</strong><span>${escapeHtml(profile.interests.join(' · '))}</span>
-    </button>`;
-  }).join('');
-}
-
-async function loadFeed(profileId = state.activeProfile) {
-  state.activeProfile = profileId;
-  state.searching = false;
-  renderProfiles();
-  feedKicker.textContent = 'Personalized briefing';
-  feedTitle.textContent = 'Reading the signal';
-  resetSearch.hidden = true;
-  $('#feed-view').setAttribute('aria-busy', 'true');
+  if (!query) $('input').value = '';
+  $('h1').textContent = {top:'Top stories', feed:'For you', saved:'Saved', search:'Results for “' + query + '”'}[page];
+  $('label').hidden = page !== 'feed';
+  $('#date').hidden = page !== 'top';
+  content.textContent = 'Loading stories…';
   try {
-    const payload = await request(`/api/feed?profile=${profileId}`);
-    renderHistory(payload.profile);
-    renderStories(payload.stories);
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    $('#feed-view').setAttribute('aria-busy', 'false');
+    let html;
+    if (page === 'top') {
+      html = renderTop((await get('clusters/today')).clusters);
+    } else {
+      const path = page === 'feed' ? 'feed?profile=' + reader.value :
+        'search?q=' + encodeURIComponent(query) + (archive ? '' : '&scope=publishers');
+      let list = page === 'saved' ? saved : (await get(path)).stories;
+      if (page === 'search') list = list.filter(s => archive ? s.category !== 'Live' : s.category === 'Live');
+      html = list.length ? '<div class="grid">' + list.map(story => card(story)).join('') + '</div>' :
+        page === 'saved' ? '<p>Use the bookmark on a story to save it in this browser.</p>' :
+        archive ? '<p>No matching archive excerpts.</p>' : '<p>No matching publisher stories in this edition. Try another search or browse archive excerpts.</p>';
+      if (page === 'search') {
+        html = `<div class="scope"><strong>${archive ? 'Archive excerpts' : 'Publisher stories'}</strong>
+          <button id="scope" data-archive="${!archive}" data-query="${escape(query)}">${archive ? 'Show publisher stories' : 'Browse archive excerpts'}</button></div>` + html;
+      }
+    }
+    if (id === requestId) content.innerHTML = html;
+  } catch {
+    if (id === requestId) content.innerHTML = '<p>Couldn’t load stories. <button id="retry">Try again</button></p>';
   }
 }
 
-function showError(message) {
-  leadStory.classList.remove('loading-card');
-  leadStory.innerHTML = `<div class="lead-content"><p class="eyebrow">Signal interrupted</p><h3>${escapeHtml(message)}</h3><p>Restart NewsFlow and refresh this page.</p></div>`;
-  storyGrid.innerHTML = '';
-}
-
-function switchView(view) {
-  document.querySelectorAll('.view').forEach(panel => panel.classList.toggle('active', panel.id === `view-${view}`));
-  document.querySelectorAll('.nav-button').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (view === 'systems') loadJobs();
-}
-
-async function loadJobs() {
-  try {
-    const payload = await request('/api/jobs');
-    $('#job-list').innerHTML = payload.jobs.length ? payload.jobs.map(job => `
-      <div class="job-row">
-        <strong>${escapeHtml(job.status)}</strong>
-        <span>${escapeHtml(job.summary)}</span>
-        <time>${new Date(job.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
-      </div>`).join('') : '<p class="cluster-empty">No pipeline runs in this session.</p>';
-  } catch (error) {
-    $('#job-list').innerHTML = `<p class="cluster-empty">${escapeHtml(error.message)}</p>`;
-  }
-}
-
-function renderRanking(target, stories, compareRanks = null) {
-  const rankMap = compareRanks ? new Map(compareRanks.map((story, index) => [story.id, index + 1])) : null;
-  target.innerHTML = stories.slice(0, 10).map((story, index) => {
-    const otherRank = rankMap?.get(story.id);
-    const shift = otherRank ? otherRank - (index + 1) : null;
-    const movement = shift === null ? 'NEW' : shift === 0 ? '—' : shift > 0 ? `↑${shift}` : `↓${Math.abs(shift)}`;
-    return `<li><div><strong>${escapeHtml(story.title)}</strong><small>${escapeHtml(story.category)} · signal ${story.relevance}</small></div><span class="rank-shift">${movement}</span></li>`;
-  }).join('');
-}
-
-async function runExperiment() {
-  const popularity = Number($('#popularity-control').value);
-  const categoryCap = Number($('#diversity-control').value);
-  const button = $('#run-experiment');
-  button.disabled = true;
-  button.firstChild.textContent = 'Computing ';
-  try {
-    const payload = await request(`/api/compare?profile=${state.activeProfile}&popularity=${popularity / 100}&category_cap=${categoryCap}`);
-    const values = [
-      [`${payload.metrics.overlap_at_10}/10`, 'shared stories'],
-      [payload.metrics.changed_at_10, 'inside top 10'],
-      [payload.metrics.mean_rank_shift, 'shared items'],
-      [`${payload.metrics.variant_categories}/${payload.metrics.control_categories}`, 'variant / control']
-    ];
-    $('#experiment-metrics').querySelectorAll('div').forEach((item, index) => {
-      item.querySelector('strong').textContent = values[index][0];
-      item.querySelector('small').textContent = values[index][1];
-    });
-    renderRanking($('#control-ranking'), payload.control.stories);
-    renderRanking($('#variant-ranking'), payload.variant.stories, payload.control.stories);
-    $('#variant-label').textContent = `${100 - popularity}% affinity · ${popularity}% popularity · cap ${categoryCap}`;
-    showToast('The model recomputed both rankings.');
-  } catch (error) {
-    showToast(error.message);
-  } finally {
-    button.disabled = false;
-    button.firstChild.textContent = 'Run comparison ';
-  }
-}
-
-profileList.addEventListener('click', event => {
-  const button = event.target.closest('[data-profile]');
-  if (button) loadFeed(Number(button.dataset.profile));
-});
-
-document.addEventListener('click', event => {
-  const navButton = event.target.closest('[data-view]');
-  if (navButton) switchView(navButton.dataset.view);
-  if (event.target.closest('[data-open-lab]')) switchView('lab');
-  const feedback = event.target.closest('[data-feedback]');
-  if (feedback) {
-    const container = feedback.closest('[data-story]');
-    state.feedback[container.dataset.story] = feedback.dataset.feedback;
-    localStorage.setItem('newsflow-feedback', JSON.stringify(state.feedback));
-    container.querySelectorAll('button').forEach(button => button.classList.toggle('selected', button === feedback));
-    showToast('Saved locally for the next feedback-learning experiment.');
-  }
-});
-
-$('#search-form').addEventListener('submit', async event => {
+$('nav').onclick = event => {
+  if (event.target.dataset.page) show(event.target.dataset.page);
+};
+reader.onchange = () => show('feed');
+$('form').onsubmit = event => {
   event.preventDefault();
-  const query = $('#search-input').value.trim();
-  if (!query) return;
-  state.searching = true;
-  feedKicker.textContent = 'Catalog retrieval';
-  feedTitle.textContent = `Results for “${query}”`;
-  resetSearch.hidden = false;
+  const query = $('input').value.trim();
+  if (query) show('search', query);
+};
+content.onclick = event => {
+  if (event.target.id === 'scope') return show('search', event.target.dataset.query, event.target.dataset.archive === 'true');
+  if (event.target.id === 'retry') show(page, page === 'search' ? $('input').value.trim() : '');
+  const button = event.target.closest('.save');
+  if (!button) return;
+  const story = stories.get(button.dataset.id);
+  const remove = button.getAttribute('aria-pressed') === 'true';
+  const next = remove ? saved.filter(item => item.news_id !== story.news_id) : [story, ...saved];
   try {
-    const payload = await request(`/api/search?q=${encodeURIComponent(query)}`);
-    feedKicker.textContent = `Catalog retrieval · ${payload.mode}`;
-    renderStories(payload.stories);
-    $('#feed-view').scrollIntoView({ behavior: 'smooth' });
-  } catch (error) { showError(error.message); }
-});
+    localStorage.setItem('newsflow-saved', JSON.stringify(next));
+    saved = next;
+    if (page === 'saved') show('saved');
+    else {
+      button.setAttribute('aria-pressed', String(!remove));
+      button.title = remove ? 'Save story' : 'Remove from saved';
+    }
+    $('#notice').textContent = remove ? 'Removed from saved' : 'Saved in this browser';
+  } catch { $('#notice').textContent = 'Browser storage unavailable'; }
+  clearTimeout(timer);
+  timer = setTimeout(() => $('#notice').textContent = '', 2200);
+};
 
-resetSearch.addEventListener('click', () => loadFeed());
-emptyState.querySelector('button').addEventListener('click', () => loadFeed());
-$('#popularity-control').addEventListener('input', event => { $('#popularity-value').textContent = `${event.target.value}%`; });
-$('#diversity-control').addEventListener('input', event => { $('#diversity-value').textContent = event.target.value; });
-$('#run-experiment').addEventListener('click', runExperiment);
-$('#trigger-newsflow-refresh').addEventListener('click', async event => {
-  const button = event.currentTarget;
-  button.disabled = true;
-  try {
-    await post('/api/airflow/newsflow_live_refresh');
-    showToast('Submitted to Airflow. The local job lane will update shortly.');
-    setTimeout(loadJobs, 4000);
-    setTimeout(loadJobs, 12000);
-  } catch (error) {
-    showToast(error.message);
-  } finally {
-    button.disabled = false;
-  }
-});
-$('#reset-experiment').addEventListener('click', () => {
-  $('#popularity-control').value = 10;
-  $('#diversity-control').value = 4;
-  $('#popularity-value').textContent = '10%';
-  $('#diversity-value').textContent = '4';
-  runExperiment();
-});
-
-async function start() {
-  try {
-    const payload = await request('/api/bootstrap');
-    state.profiles = payload.profiles;
-    $('#catalog-state').textContent = `${payload.catalog_size.toLocaleString()} stories · model online`;
-    renderProfiles();
-    await Promise.all([
-      loadFeed(0),
-      request('/api/clusters/today').then(clusterPayload => {
-        clusterList.innerHTML = clusterPayload.clusters.length ? clusterPayload.clusters.map(cluster => `
-          <article class="cluster-row">
-            <div class="cluster-spine"><strong>${cluster.outlets}</strong><span>outlets</span></div>
-            <div><p class="eyebrow">${escapeHtml(cluster.lead.subcategory)}</p><h3>${escapeHtml(cluster.lead.title)}</h3>
-              <ul>${cluster.stories.slice(1,4).map(story => `<li>${escapeHtml(story.subcategory)} — ${escapeHtml(story.title)}</li>`).join('')}</ul>
-            </div>
-          </article>`).join('') : '<p class="cluster-empty">No multi-outlet stories in the current 48-hour wire.</p>';
-      }),
-      runExperiment()
-    ]);
-  } catch (error) {
-    showError(error.message);
-    $('#catalog-state').textContent = 'Signal unavailable';
-  }
-}
-
-start();
+get('bootstrap').then(data => {
+  reader.replaceChildren(...data.profiles.map(p => new Option(p.name, p.id)));
+  if (data.last_seen) $('#date').textContent = 'Edition of ' + date(data.last_seen);
+}).catch(() => { $('label').textContent = 'Default reader'; });
+show('top');

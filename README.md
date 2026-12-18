@@ -1,8 +1,12 @@
-﻿# Newsflow
+# Newsflow
 
 A news personalization engine built on the [MIND dataset](https://msnews.github.io/)
 (Microsoft News Dataset), with a from-scratch PyTorch SASRec comparing content-based
 sequential recommendation against a popularity baseline under news-scale item churn.
+
+## Windows desktop reader
+
+The [Flutter app](app/README.md) brings together live RSS feeds, on-device SASRec ranking, topic following, bookmarks and keyword-based deals. See the linked guide for the local data and model exports required before building. The phone targets remain untested.
 
 ## Status
 
