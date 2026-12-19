@@ -9,6 +9,32 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
+    'Gaming searches and followed interests include consoles and games coverage',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'interests': ['video games'],
+      });
+      final data = await assemble(await Edition.load(), [
+        for (final title in ['Xbox PC app', '007 sequel', 'Olympic Games'])
+          {
+            'news_id': title,
+            'title': title,
+            'source': title == '007 sequel' ? 'The Guardian Games' : 'BBC News',
+            'first_seen': DateTime.now().toUtc().toIso8601String(),
+            'url': 'https://example.org/story',
+          },
+      ]);
+      for (final query in ['video games', 'Gaming', 'video game', 'games']) {
+        expect(
+          data.search(query).map((s) => s.title),
+          unorderedEquals(['Xbox PC app', '007 sequel']),
+        );
+      }
+      expect(data.filter(data.stories).length, 2);
+      expect(data.search('Xbox').single.title, 'Xbox PC app');
+    },
+  );
+  test(
     'Choose high resolution publisher images and reject tracking pixels',
     () {
       final now = DateTime.utc(2026, 12, 18, 17);

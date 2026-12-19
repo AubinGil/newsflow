@@ -6,6 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'ranker.dart';
 
 final topics = <String, RegExp>{
+  'Video games': RegExp(
+    r'\b(the guardian games|pc gamer|video[ -]?games?|gaming|gamers?|esports|xbox|playstation|ps[45]|nintendo|steam deck|pc games?|game consoles?)\b',
+  ),
   'Cybersecurity': RegExp(
     r'\b(cyber\w+|malware|ransomware|phishing|vulnerabilit(?:y|ies)|data breach|hackers?|the hacker news|krebs on security|spyware|zero.day)\b',
   ),
@@ -35,12 +38,22 @@ final topics = <String, RegExp>{
   ),
 };
 
+bool literalMatch(String name, String text) {
+  return name.toLowerCase().split(RegExp(r'\s+')).every((word) {
+    if (word.isEmpty) return true;
+    return RegExp(
+      r'(?:^|[^\p{L}\p{N}])' + RegExp.escape(word) + r'(?![\p{L}\p{N}])',
+      unicode: true,
+    ).hasMatch(text);
+  });
+}
+
 class Story {
   late final String text = '$title $source $summary'.toLowerCase();
   bool matchesTopic(String name) {
     final pattern = topics[name];
     if (pattern != null) return pattern.hasMatch(text);
-    return name.toLowerCase().split(RegExp(r'\s+')).every(text.contains);
+    return literalMatch(name, text);
   }
 
   final int index;
@@ -73,9 +86,20 @@ class Edition {
   final Ranker ranker;
   late final Set<String> interests = (prefs.getStringList('interests') ?? [])
       .where((name) => name.trim().isNotEmpty)
+      .map(normalizeTopic)
       .toSet();
-  String topicName(String query) {
+  static String normalizeTopic(String query) {
     final name = query.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (RegExp(
+      r'^(video[ -]?games?|gaming|games|gamers?)$',
+    ).hasMatch(name.toLowerCase())) {
+      return 'Video games';
+    }
+    return name;
+  }
+
+  String topicName(String query) {
+    final name = normalizeTopic(query);
     for (final option in [...topics.keys, ...interests]) {
       if (option.toLowerCase() == name.toLowerCase()) return option;
     }

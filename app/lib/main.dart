@@ -5,6 +5,7 @@ import 'deals.dart';
 import 'photos.dart';
 import 'picture.dart';
 import 'refresh.dart';
+import 'semantic.dart';
 import 'dart:async';
 
 void main() => runApp(const NewsFlow());
@@ -112,11 +113,26 @@ class _ReaderState extends State<Reader> {
   Timer? timer;
   bool busy = false;
   bool offline = false;
+  SemanticSearch? semantic;
+  Timer? debounce;
+  void scheduleSearch(String value) {
+    debounce?.cancel();
+    if (value.trim().isEmpty) return;
+    debounce = Timer(const Duration(milliseconds: 300), () {
+      semantic?.request(data.topicName(value));
+    });
+  }
 
   @override
   void initState() {
     super.initState();
     if (widget.online) {
+      semantic =
+          SemanticSearch(() {
+              if (mounted && (searching || tab == 1)) setState(() {});
+            })
+            ..update(data)
+            ..start();
       unawaited(Photos.prune());
       refresh();
       timer = Timer.periodic(const Duration(minutes: 30), (_) => refresh());
@@ -132,6 +148,7 @@ class _ReaderState extends State<Reader> {
       final token = ++generation;
       setState(() {
         data = updated;
+        semantic?.update(updated);
         page = page.clamp(1, pages);
         offline = false;
         if (tab == 1) personal = null;
@@ -260,6 +277,9 @@ class _ReaderState extends State<Reader> {
         ..addAll(choice);
       shown = 5;
     });
+    for (final name in choice) {
+      semantic?.request(name);
+    }
     await data.prefs.setStringList('interests', choice.toList());
   }
 
@@ -269,6 +289,8 @@ class _ReaderState extends State<Reader> {
   @override
   void dispose() {
     timer?.cancel();
+    debounce?.cancel();
+    semantic?.dispose();
     query.dispose();
     scroll.dispose();
     super.dispose();
@@ -477,6 +499,21 @@ class _ReaderState extends State<Reader> {
     );
   }
 
+  String searchStatus(int count) {
+    final engine = semantic!;
+    if (engine.failed) return 'Keyword search only ? Local encoder unavailable';
+    final extra = count - data.search(query.text).length;
+    final status = extra > 0
+        ? '$extra related ${extra == 1 ? 'story' : 'stories'} after direct matches'
+        : 'Searching downloaded stories';
+    if (engine.documents.length < engine.texts.length) {
+      return '$status ? Indexed ${engine.documents.length} of ${engine.texts.length}';
+    }
+    return engine.queries.containsKey(data.topicName(query.text))
+        ? (extra > 0 ? status : 'Local search ? Keywords and meaning')
+        : 'Checking related stories?';
+  }
+
   Widget followSearch() {
     final name = data.topicName(query.text);
     final following = data.interests.contains(name);
@@ -498,6 +535,7 @@ class _ReaderState extends State<Reader> {
                 data.interests.remove(name);
               } else {
                 data.interests.add(name);
+                semantic?.request(name);
               }
               shown = 5;
             });
@@ -519,6 +557,7 @@ class _ReaderState extends State<Reader> {
       controller: query,
       autofocus: small,
       onChanged: (value) {
+        scheduleSearch(value);
         if (scroll.hasClients) scroll.jumpTo(0);
         setState(() => searching = small || value.isNotEmpty);
       },
@@ -625,10 +664,12 @@ class _ReaderState extends State<Reader> {
   Widget build(BuildContext context) {
     final small = MediaQuery.sizeOf(context).width < 960;
     final forYou = !searching && tab == 1;
-    final filtered = forYou && personal != null ? data.filter(personal!) : null;
+    final filtered = forYou && personal != null
+        ? (semantic?.personalize(data, personal!) ?? data.filter(personal!))
+        : null;
     final more = filtered != null && filtered.length > shown;
     final list = searching
-        ? data.search(query.text)
+        ? (semantic?.search(data, query.text) ?? data.search(query.text))
         : switch (tab) {
             0 => data.top.skip((page - 1) * pageSize).take(pageSize).toList(),
             1 => filtered?.take(shown).toList(),
@@ -777,6 +818,20 @@ class _ReaderState extends State<Reader> {
                                 ),
                               if (searching && query.text.trim().isNotEmpty)
                                 followSearch(),
+                              if (searching &&
+                                  query.text.trim().isNotEmpty &&
+                                  semantic != null)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    searchStatus(list!.length),
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ),
                               if (paged) pager(footer: false),
                               if (offline)
                                 const Text(

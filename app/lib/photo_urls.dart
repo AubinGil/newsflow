@@ -3,6 +3,11 @@ import 'package:html/parser.dart' as html;
 import 'package:xml/xml.dart';
 
 const photoHosts = {
+  'The Guardian AI': 'i.guim.co.uk',
+  'TechCrunch AI': 'techcrunch.com',
+  'Space.com': 'cdn.mos.cms.futurecdn.net',
+  'PC Gamer': 'cdn.mos.cms.futurecdn.net',
+  'The Guardian Games': 'i.guim.co.uk',
   'Pitchfork': 'media.pitchfork.com',
   'The Guardian Music': 'i.guim.co.uk',
   'TechBargains': 'www.techbargains.com',

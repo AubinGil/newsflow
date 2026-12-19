@@ -50,3 +50,5 @@ app.*.map.json
 
 /assets/terms.json
 /assets/terms.bin
+
+/encoder/

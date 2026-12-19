@@ -8,6 +8,22 @@ import 'package:xml/xml.dart';
 
 typedef RowData = Map<String, dynamic>;
 const feeds = {
+  'SpaceNews': ('https://spacenews.com/feed/', 'spacenews.com'),
+  'Spaceflight Now': ('https://spaceflightnow.com/feed/', 'spaceflightnow.com'),
+  'Space.com': ('https://www.space.com/feeds/all', 'space.com'),
+  'TechCrunch AI': (
+    'https://techcrunch.com/category/artificial-intelligence/feed/',
+    'techcrunch.com',
+  ),
+  'The Guardian AI': (
+    'https://www.theguardian.com/technology/artificialintelligenceai/rss',
+    'theguardian.com',
+  ),
+  'PC Gamer': ('https://www.pcgamer.com/rss/', 'pcgamer.com'),
+  'The Guardian Games': (
+    'https://www.theguardian.com/games/rss',
+    'theguardian.com',
+  ),
   'Pitchfork': ('https://pitchfork.com/feed/feed-news/rss', 'pitchfork.com'),
   'The Guardian Music': (
     'https://www.theguardian.com/music/rss',
@@ -68,7 +84,7 @@ List<RowData> parseFeed(String source, String xml, DateTime now) {
     if (title.isEmpty ||
         stamp == null ||
         stamp.isAfter(now.add(const Duration(minutes: 15))) ||
-        now.difference(stamp) > const Duration(days: 7)) {
+        now.difference(stamp) > const Duration(days: 30)) {
       continue;
     }
     final key = uri
@@ -136,6 +152,7 @@ Future<List<RowData>> fetchFeeds() async {
 // Only group headlines with substantial shared terms across publishers.
 void groupHeadlines(List<RowData> rows) {
   final seeds = <({Set<String> words, RowData story})>[];
+  final postings = <String, List<int>>{};
   for (final row in rows) {
     final words =
         RegExp('[a-z0-9]{3,}')
@@ -160,7 +177,17 @@ void groupHeadlines(List<RowData> rows) {
             'into',
           ]);
     row['cluster_id'] = row['news_id'];
-    for (final seed in seeds) {
+    // Only seeds sharing at least four distinct words can match.
+    final counts = <int, int>{};
+    for (final word in words) {
+      for (final i in postings[word] ?? const <int>[]) {
+        counts[i] = (counts[i] ?? 0) + 1;
+      }
+    }
+    final candidates = counts.keys.where((i) => counts[i]! >= 4).toList()
+      ..sort();
+    for (final i in candidates) {
+      final seed = seeds[i];
       if (seed.story['source'] == row['source']) continue;
       final common = words.intersection(seed.words).length;
       if (common >= 4 &&
@@ -170,6 +197,9 @@ void groupHeadlines(List<RowData> rows) {
       }
     }
     if (row['cluster_id'] == row['news_id']) {
+      for (final word in words) {
+        (postings[word] ??= []).add(seeds.length);
+      }
       seeds.add((words: words, story: row));
     }
   }

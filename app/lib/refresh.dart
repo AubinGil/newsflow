@@ -43,7 +43,7 @@ List<RowData> merge(Edition current, List<RowData> fresh) {
   final byId = {for (final r in fresh) r['news_id']: r};
   for (final s in current.byId.values) {
     if (byId.containsKey(s.id)) continue;
-    final recent = DateTime.now().difference(s.seen) < const Duration(days: 2);
+    final recent = DateTime.now().difference(s.seen) < const Duration(days: 30);
     if (!recent && !retained.contains(s.id)) continue;
     byId[s.id] = {
       'news_id': s.id,
