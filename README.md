@@ -6,7 +6,7 @@ sequential recommendation against a popularity baseline under news-scale item ch
 
 ## Windows desktop reader
 
-The [Flutter app](app/README.md) brings together live RSS feeds, on-device SASRec ranking, topic following, bookmarks and keyword-based deals. See the linked guide for the local data and model exports required before building. The phone targets remain untested.
+The [Flutter app](app/README.md) is a lightweight, intelligent recommendation engine that runs locally. It brings together live RSS feeds, on-device SASRec ranking, on-device semantic search with EmbeddingGemma 2, topic following, bookmarks and keyword-based deals. See the linked guide for the local data and model exports required before building. The phone targets remain untested.
 
 ## Status
 

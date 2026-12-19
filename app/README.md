@@ -1,6 +1,6 @@
 # NewsFlow reader
 
-The Flutter app runs on Windows with shared Dart code for Android and iOS. Physical phone builds remain untested. The app runs its bundled EmbeddingGemma 2 text model on the CPU. It requires no server.
+NewsFlow is a lightweight, intelligent recommendation engine that runs locally. The Flutter app runs on Windows with shared Dart code for Android and iOS. Physical phone builds remain untested. The app runs its bundled EmbeddingGemma 2 text model on the CPU. It requires no server.
 
 ## Run on this workstation
 
@@ -30,6 +30,8 @@ To test a live sample, run `dart check_feeds.dart` in app, then `flutter test --
 ## Reading and privacy
 
 Top stories checks 17 public RSS feeds at launch, every 30 minutes while running, and on manual refresh. Requests are the same for every reader. Feed providers see network requests. Opening a headline launches the publisher in your browser. Full articles require connectivity. The cache contains headlines, links and available short descriptions. The archive accumulates up to 30 days of available RSS stories. A fresh installation only gets articles still listed by the feeds. Failed refreshes leave the previous edition available.
+
+Each Top stories page lists 14 stories and opens with a five-story slideshow. The page's leading story comes first. The other four slides prefer stories with a publisher photo, so the order can differ slightly from the ranking. The slideshow advances every seven seconds and holds still under the pointer. It has arrows on wide windows, position dots and a pause button whose setting is remembered. It doesn't advance when the system asks for reduced motion.
 
 NewsFlow keeps up to 50 distinct recently opened article IDs, bookmarks, topic choices and display settings on the device. A successful browser launch counts as an open. Older stories retained for reading history or bookmarks stay out of the main feed. Clearing history resets ranking. Preferences and the cache are separate from the web demo.
 

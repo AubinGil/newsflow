@@ -5,7 +5,10 @@ import 'photos.dart';
 
 class Picture extends StatefulWidget {
   final Story story;
-  const Picture(this.story, {super.key});
+
+  /// Shown instead of the plain icon tile when the story has no usable photo.
+  final Widget? fallback;
+  const Picture(this.story, {super.key, this.fallback});
   @override
   State<Picture> createState() => _PictureState();
 }
@@ -38,18 +41,19 @@ class _PictureState extends State<Picture> {
           caseSensitive: false,
         ).hasMatch(s.title)
         ? Image.asset('assets/strait.png', fit: BoxFit.cover)
-        : ColoredBox(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: Center(
-              child: Icon(
-                s.source == 'NASA'
-                    ? Icons.rocket_launch_outlined
-                    : Icons.public,
-                size: 40,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          );
+        : widget.fallback ??
+              ColoredBox(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: Center(
+                  child: Icon(
+                    s.source == 'NASA'
+                        ? Icons.rocket_launch_outlined
+                        : Icons.public,
+                    size: 40,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              );
     return LayoutBuilder(
       builder: (context, box) {
         final pixels = (box.maxWidth * MediaQuery.devicePixelRatioOf(context))

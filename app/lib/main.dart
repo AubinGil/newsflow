@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'carousel.dart';
 import 'edition.dart';
 import 'deals.dart';
 import 'photos.dart';
@@ -12,6 +13,7 @@ void main() => runApp(const NewsFlow());
 
 const teal = Color(0xff007769);
 const ink = Color(0xff102b38);
+const pageSize = 14;
 const tabs = ['Top stories', 'For you', 'Saved', 'Deals'];
 const icons = [
   Icons.newspaper_outlined,
@@ -169,7 +171,6 @@ class _ReaderState extends State<Reader> {
   final scroll = ScrollController();
   int tab = 0;
   int shown = 5;
-  static const pageSize = 10;
   int page = 1;
   int get pages => (data.top.length / pageSize).ceil().clamp(1, 3);
   void goToPage(int number) {
@@ -320,15 +321,22 @@ class _ReaderState extends State<Reader> {
     });
   }
 
-  Widget bookmark(Story s) {
+  Widget bookmark(Story s, {bool onImage = false}) {
     final saved = data.saved.contains(s.id);
     return IconButton(
       tooltip: saved ? 'Remove bookmark' : 'Save story',
       onPressed: () => save(s),
+      style: onImage
+          ? IconButton.styleFrom(backgroundColor: Colors.black45)
+          : null,
       icon: Icon(
         saved ? Icons.bookmark : Icons.bookmark_outline,
         size: 22,
-        color: saved ? colors.primary : colors.onSurfaceVariant,
+        color: onImage
+            ? Colors.white
+            : saved
+            ? colors.primary
+            : colors.onSurfaceVariant,
       ),
     );
   }
@@ -499,19 +507,126 @@ class _ReaderState extends State<Reader> {
     );
   }
 
+  // The headline sits on a dark scrim, so it stays white in both themes.
+  Widget slide(Story s) {
+    final phone = MediaQuery.sizeOf(context).width < 960;
+    final count = data.groups[s.group]!.map((r) => r.source).toSet().length;
+    // Wide layouts keep the caption clear of the arrows.
+    final edge = phone ? 16.0 : 64.0;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Picture(
+          s,
+          fallback: const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [teal, ink],
+              ),
+            ),
+          ),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [.2, .6, 1],
+              colors: [Color(0x00000000), Color(0x99000000), Color(0xe6000000)],
+            ),
+          ),
+        ),
+        // Above the photo, so hover and keyboard focus stay visible.
+        Material(
+          type: MaterialType.transparency,
+          child: InkWell(onTap: () => open(s)),
+        ),
+        Positioned(
+          left: edge,
+          right: edge,
+          top: 56,
+          bottom: phone ? 10 : 16,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IgnorePointer(
+                child: Text(
+                  s.source,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Flexible(
+                child: IgnorePointer(
+                  child: Text(
+                    s.title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: serif.copyWith(
+                      color: Colors.white,
+                      fontSize: phone ? 21 : 30,
+                      letterSpacing: phone ? -.3 : -.6,
+                    ),
+                  ),
+                ),
+              ),
+              if (count > 1)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    foregroundColor: Colors.white,
+                  ),
+                  iconAlignment: IconAlignment.end,
+                  onPressed: () => compare(s),
+                  label: Text('Compare $count sources'),
+                  icon: const Icon(Icons.expand_more, size: 17),
+                )
+              else
+                const SizedBox(height: 8),
+            ],
+          ),
+        ),
+        Positioned(top: 8, right: 8, child: bookmark(s, onImage: true)),
+      ],
+    );
+  }
+
+  Widget slideshow(List<Story> slides, bool small) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Carousel(
+      // A new page or a refreshed edition starts again from the first slide.
+      key: ValueKey(slides.map((s) => s.id).join(' ')),
+      count: slides.length,
+      aspectRatio: small ? 1.25 : 1.94,
+      arrows: !small,
+      autoplay: data.prefs.getBool('slideshow') ?? true,
+      onAutoplay: (on) => data.prefs.setBool('slideshow', on),
+      builder: (context, i) => slide(slides[i]),
+    ),
+  );
+
   String searchStatus(int count) {
     final engine = semantic!;
-    if (engine.failed) return 'Keyword search only ? Local encoder unavailable';
+    if (engine.failed) return 'Keyword search only · Local encoder unavailable';
     final extra = count - data.search(query.text).length;
     final status = extra > 0
         ? '$extra related ${extra == 1 ? 'story' : 'stories'} after direct matches'
         : 'Searching downloaded stories';
     if (engine.documents.length < engine.texts.length) {
-      return '$status ? Indexed ${engine.documents.length} of ${engine.texts.length}';
+      return '$status · Indexed ${engine.documents.length} of ${engine.texts.length}';
     }
     return engine.queries.containsKey(data.topicName(query.text))
-        ? (extra > 0 ? status : 'Local search ? Keywords and meaning')
-        : 'Checking related stories?';
+        ? (extra > 0 ? status : 'Local search · Keywords and meaning')
+        : 'Checking related stories…';
   }
 
   Widget followSearch() {
@@ -668,7 +783,7 @@ class _ReaderState extends State<Reader> {
         ? (semantic?.personalize(data, personal!) ?? data.filter(personal!))
         : null;
     final more = filtered != null && filtered.length > shown;
-    final list = searching
+    final ranked = searching
         ? (semantic?.search(data, query.text) ?? data.search(query.text))
         : switch (tab) {
             0 => data.top.skip((page - 1) * pageSize).take(pageSize).toList(),
@@ -677,8 +792,16 @@ class _ReaderState extends State<Reader> {
               data.saved.map((id) => data.byId[id]).whereType<Story>().toList(),
           };
     final front = !searching && tab == 0;
-    final split = front && !small && list != null && list.length >= 4;
-    final skip = split ? 4 : 0;
+    // Top stories opens with a slideshow. A lone story keeps the plain lead.
+    final slides = front && ranked != null && ranked.length > 1
+        ? pickSlides(ranked)
+        : const <Story>[];
+    final list = slides.isEmpty
+        ? ranked
+        : [...slides, ...ranked!.where((s) => !slides.contains(s))];
+    final split =
+        slides.isNotEmpty && !small && list!.length >= slides.length + 3;
+    final skip = slides.length + (split ? 3 : 0);
     final columns = small || forYou
         ? 1
         : MediaQuery.sizeOf(context).width > 1100
@@ -851,13 +974,15 @@ class _ReaderState extends State<Reader> {
                                       ? 'Use the bookmark on a story to save it here.'
                                       : 'No matching unread stories. Try changing your topics.',
                                 ),
-                              if (split) ...[
+                              if (slides.isNotEmpty && !split)
+                                slideshow(slides, small),
+                              if (split)
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
                                       flex: 17,
-                                      child: article(list[0], lead: true),
+                                      child: slideshow(slides, small),
                                     ),
                                     const SizedBox(width: 32),
                                     Expanded(
@@ -875,8 +1000,13 @@ class _ReaderState extends State<Reader> {
                                         ),
                                         child: Column(
                                           children: [
-                                            for (int i = 1; i < 4; i++) ...[
-                                              if (i > 1) const Divider(),
+                                            for (
+                                              int i = slides.length;
+                                              i < skip;
+                                              i++
+                                            ) ...[
+                                              if (i > slides.length)
+                                                const Divider(),
                                               article(list[i], compact: true),
                                             ],
                                           ],
@@ -885,8 +1015,9 @@ class _ReaderState extends State<Reader> {
                                     ),
                                   ],
                                 ),
+                              if (slides.isNotEmpty) ...[
                                 const SizedBox(height: 20),
-                                if (list.length > 4)
+                                if (list!.length > skip)
                                   const Text(
                                     'More coverage',
                                     style: TextStyle(

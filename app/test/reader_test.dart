@@ -41,7 +41,7 @@ void main() {
       expect(find.text('4'), findsNothing);
       await tester.tap(find.text('3').first);
       await tester.pumpAndSettle();
-      expect(find.text(data.top[20].title), findsOneWidget);
+      expect(find.text(data.top[2 * pageSize].title), findsOneWidget);
       expect(
         tester
             .widget<IconButton>(
@@ -54,7 +54,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Next page').first);
       await tester.pumpAndSettle();
-      expect(find.text(data.top[10].title), findsOneWidget);
+      expect(find.text(data.top[pageSize].title), findsOneWidget);
       expect(find.text(data.top.first.title), findsNothing);
       await tester.tap(find.byTooltip('Previous page').first);
       await tester.pumpAndSettle();
