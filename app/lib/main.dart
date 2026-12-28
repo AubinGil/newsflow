@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'carousel.dart';
 import 'edition.dart';
 import 'deals.dart';
+import 'layout.dart';
 import 'photos.dart';
 import 'picture.dart';
 import 'refresh.dart';
@@ -808,7 +809,8 @@ class _ReaderState extends State<Reader> {
         ? 3
         : 2;
     final paged = front && pages > 1;
-    final rows = (((list?.length ?? 0) - skip) / columns).ceil();
+    final grid = packRows([...?list?.skip(skip)], columns);
+    final rows = grid.length;
     final title = searching ? 'Search' : tabs[tab];
     return Scaffold(
       bottomNavigationBar: small
@@ -1029,25 +1031,29 @@ class _ReaderState extends State<Reader> {
                             ],
                           );
                         }
-                        final first = skip + (index - 1) * columns;
+                        final row = grid[index - 1];
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            for (int i = first; i < first + columns; i++) ...[
-                              if (i != first) const SizedBox(width: 30),
+                            for (final (i, slot) in row.indexed) ...[
+                              if (i > 0) const SizedBox(width: 30),
                               Expanded(
-                                child: i >= list!.length
-                                    ? const SizedBox.shrink()
-                                    : Column(
-                                        children: [
-                                          if (i > 0 || !front) const Divider(),
-                                          article(
-                                            list[i],
-                                            lead: (front || forYou) && i == 0,
-                                            compact: forYou && i > 0 && !small,
-                                          ),
-                                        ],
+                                child: Column(
+                                  children: [
+                                    for (final s in slot) ...[
+                                      if (s != list!.first || !front)
+                                        const Divider(),
+                                      article(
+                                        s,
+                                        lead:
+                                            (front || forYou) &&
+                                            s == list.first,
+                                        compact:
+                                            forYou && s != list.first && !small,
                                       ),
+                                    ],
+                                  ],
+                                ),
                               ),
                             ],
                           ],
