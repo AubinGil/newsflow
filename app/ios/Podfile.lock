@@ -1,0 +1,28 @@
+PODS:
+  - Flutter (1.0.0)
+  - onnxruntime-objc (1.23.0)
+  - onnxruntime_v2 (0.0.1):
+    - Flutter
+    - onnxruntime-objc (= 1.23.0)
+
+DEPENDENCIES:
+  - Flutter (from `Flutter`)
+  - onnxruntime-objc (from `OnnxRuntime`)
+  - onnxruntime_v2 (from `.symlinks/plugins/onnxruntime_v2/ios`)
+
+EXTERNAL SOURCES:
+  Flutter:
+    :path: Flutter
+  onnxruntime-objc:
+    :path: OnnxRuntime
+  onnxruntime_v2:
+    :path: ".symlinks/plugins/onnxruntime_v2/ios"
+
+SPEC CHECKSUMS:
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+  onnxruntime-objc: b7505617089a49ca375add5a1e7ce6bee597d52f
+  onnxruntime_v2: 66663dced251fa61d6acbfd8612ce98a0d289a1b
+
+PODFILE CHECKSUM: 2a24c28a52acbd231d9ed4172d199f5f7b8f3c9d
+
+COCOAPODS: 1.16.2

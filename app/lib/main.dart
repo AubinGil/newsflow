@@ -209,7 +209,8 @@ class _ReaderState extends State<Reader> {
                 ),
                 icon: Text(
                   '$i',
-                  style: const TextStyle(
+                  style: TextStyle(
+                    color: page == i ? colors.onPrimary : colors.primary,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),

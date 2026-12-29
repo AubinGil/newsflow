@@ -61,6 +61,17 @@ class GemmaTokenizer {
   }
 }
 
+// iOS keeps assets as plain files beside the executable. Opening the model there
+// avoids several 262 MB copies at launch, when the system may stop the app.
+File? bundledModel() {
+  if (!Platform.isIOS) return null;
+  final app = File(Platform.resolvedExecutable).parent.path;
+  final file = File(
+    '$app/Frameworks/App.framework/flutter_assets/encoder/text.onnx',
+  );
+  return file.existsSync() ? file : null;
+}
+
 class TextEncoder {
   final GemmaTokenizer tokenizer;
   final OrtSession session;
@@ -71,7 +82,7 @@ class TextEncoder {
     for (final name in [
       'encoder/chars.json',
       'encoder/bpe.bin',
-      'encoder/text.onnx',
+      if (bundledModel() == null) 'encoder/text.onnx',
     ]) {
       result[name] = TransferableTypedData.fromList([
         await rootBundle.load(name),
@@ -94,6 +105,10 @@ class TextEncoder {
     OrtEnv.instance.init();
     final opts = OrtSessionOptions()..setIntraOpNumThreads(3);
     try {
+      final file = bundledModel();
+      if (file != null) {
+        return TextEncoder(tokenizer, OrtSession.fromFile(file, opts));
+      }
       final bytes = asset('encoder/text.onnx');
       return TextEncoder(
         tokenizer,
